@@ -4,6 +4,7 @@ import { PageMeta } from '../components/PageMeta';
 import { useAppData } from '../context/AppDataContext';
 import { useToast } from '../hooks/useToast';
 import { formatLastUpdated } from '../utils/dateFormat';
+import { CAMPUS_BRANCHES, TOTAL_CAMPUS_BRANCHES } from '../data/mockData';
 import './ProfileDetailPage.css';
 
 export function MyProfilePage() {
@@ -342,15 +343,25 @@ export function MyProfilePage() {
 
                 <div className="form-field">
                   <label htmlFor="prof-dept" className="form-label">
-                    Department {isAlumni && <span className="field-optional">(Optional)</span>}
+                    Branch / Department ({TOTAL_CAMPUS_BRANCHES} Branches) {isAlumni && <span className="field-optional">(Optional)</span>}
                   </label>
-                  <input
+                  <select
                     id="prof-dept"
-                    type="text"
-                    className="form-input"
+                    className="form-select"
                     value={formState.department}
                     onChange={(e) => setFormState({ ...formState, department: e.target.value })}
-                  />
+                  >
+                    <option value="">Select your branch</option>
+                    {CAMPUS_BRANCHES.map((branch) => (
+                      <option key={branch.code} value={branch.name}>
+                        {branch.label}
+                      </option>
+                    ))}
+                    {formState.department &&
+                      !CAMPUS_BRANCHES.some((b) => b.name === formState.department) && (
+                        <option value={formState.department}>{formState.department}</option>
+                      )}
+                  </select>
                 </div>
               </div>
 

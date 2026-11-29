@@ -5,6 +5,7 @@ import { SkeletonCard } from '../components/Skeleton';
 import { ConfirmModal } from '../components/ConfirmModal';
 import { useAppData } from '../context/AppDataContext';
 import { useToast } from '../hooks/useToast';
+import { CAMPUS_BRANCHES, TOTAL_CAMPUS_BRANCHES, matchesBranch } from '../data/mockData';
 import './DirectoryPages.css';
 
 export function StudentsPage() {
@@ -12,6 +13,7 @@ export function StudentsPage() {
   const { showToast } = useToast();
   const navigate = useNavigate();
   const [yearFilter, setYearFilter] = useState('All');
+  const [departmentFilter, setDepartmentFilter] = useState('All');
   const [searchTerm, setSearchTerm] = useState('');
   const [isLoading, setIsLoading] = useState(true);
   const [pendingRemove, setPendingRemove] = useState(null);
@@ -21,24 +23,35 @@ export function StudentsPage() {
     return () => window.clearTimeout(timer);
   }, []);
 
-  const years = useMemo(
-    () => ['All', ...Array.from(new Set(students.map((s) => s.year)))],
-    [students]
-  );
+  const years = useMemo(() => {
+    const canonicalOrder = ['1st Year B.E', '2nd Year B.E', '3rd Year B.E', '4th Year B.E'];
+    const fromData = Array.from(new Set(students.map((s) => s.year)));
+    const allYears = Array.from(new Set([...canonicalOrder, ...fromData]));
+    allYears.sort((a, b) => {
+      const idxA = canonicalOrder.indexOf(a);
+      const idxB = canonicalOrder.indexOf(b);
+      if (idxA !== -1 && idxB !== -1) return idxA - idxB;
+      if (idxA !== -1) return -1;
+      if (idxB !== -1) return 1;
+      return a.localeCompare(b);
+    });
+    return ['All', ...allYears];
+  }, [students]);
 
   const filteredStudents = useMemo(() => {
     const q = searchTerm.trim().toLowerCase();
     return students.filter((student) => {
       if (currentUser?.id && student.id === currentUser.id) return false;
       const matchesYear = yearFilter === 'All' || student.year === yearFilter;
+      const matchesDept = matchesBranch(student.department, departmentFilter);
       const matchesQuery =
         !q ||
         `${student.name} ${student.department} ${student.skills.join(' ')} ${student.interests.join(' ')}`
           .toLowerCase()
           .includes(q);
-      return matchesYear && matchesQuery;
+      return matchesYear && matchesDept && matchesQuery;
     });
-  }, [students, yearFilter, searchTerm, currentUser?.id]);
+  }, [students, yearFilter, departmentFilter, searchTerm, currentUser?.id]);
 
   const handlePeerClick = (student) => {
     if (!currentUser) {
@@ -129,6 +142,24 @@ export function StudentsPage() {
             />
           </div>
           <div className="filter-control">
+            <label htmlFor="students-filter-dept" className="form-label">
+              Branch / Department ({TOTAL_CAMPUS_BRANCHES} Branches)
+            </label>
+            <select
+              id="students-filter-dept"
+              className="form-select"
+              value={departmentFilter}
+              onChange={(e) => setDepartmentFilter(e.target.value)}
+            >
+              <option value="All">All Branches ({TOTAL_CAMPUS_BRANCHES} Total Branches)</option>
+              {CAMPUS_BRANCHES.map((branch) => (
+                <option key={branch.code} value={branch.code}>
+                  {branch.label}
+                </option>
+              ))}
+            </select>
+          </div>
+          <div className="filter-control">
             <label htmlFor="students-filter-year" className="form-label">
               Academic Year
             </label>
@@ -162,6 +193,7 @@ export function StudentsPage() {
               className="btn btn-outline"
               onClick={() => {
                 setYearFilter('All');
+                setDepartmentFilter('All');
                 setSearchTerm('');
               }}
             >

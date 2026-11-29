@@ -56,7 +56,7 @@ const DEFAULT_MEMBER_PROFILES = {
     roleLabel: 'Student',
     usn: '1IP22CS042',
     department: 'Computer Science & Engineering',
-    yearOrBatch: '4th Year B.Tech',
+    yearOrBatch: '4th Year B.E',
     githubUrl: 'https://github.com/kabir-sharma-dev',
     portfolioUrl: 'https://kabirsharma.dev',
     skills: ['React', 'Node.js', 'WebSockets', 'Docker'],

@@ -5,6 +5,7 @@ import { SkeletonCard } from '../components/Skeleton';
 import { ConfirmModal } from '../components/ConfirmModal';
 import { useAppData } from '../context/AppDataContext';
 import { useToast } from '../hooks/useToast';
+import { CAMPUS_BRANCHES, TOTAL_CAMPUS_BRANCHES, matchesBranch } from '../data/mockData';
 import './DirectoryPages.css';
 
 export function AlumniPage() {
@@ -20,23 +21,19 @@ export function AlumniPage() {
     return () => window.clearTimeout(timer);
   }, []);
 
-  const departments = useMemo(
-    () => ['All', ...Array.from(new Set(alumni.map((a) => a.department)))],
-    [alumni]
-  );
-
   const filteredAlumni = useMemo(() => {
     const q = searchTerm.trim().toLowerCase();
     return alumni.filter((person) => {
-      const matchesDept = department === 'All' || person.department === department;
+      if (currentUser?.id && person.id === currentUser.id) return false;
+      const matchesDept = matchesBranch(person.department, department);
       const matchesQuery =
         !q ||
-        `${person.name} ${person.company} ${person.role} ${person.skills.join(' ')}`
+        `${person.name} ${person.company} ${person.role} ${person.department} ${person.skills.join(' ')}`
           .toLowerCase()
           .includes(q);
       return matchesDept && matchesQuery;
     });
-  }, [alumni, department, searchTerm]);
+  }, [alumni, department, searchTerm, currentUser?.id]);
 
   const handleConnectClick = (person) => {
     if (!currentUser) {
@@ -131,7 +128,7 @@ export function AlumniPage() {
           </div>
           <div className="filter-control">
             <label htmlFor="alumni-filter-dept" className="form-label">
-              Department
+              Branch / Department ({TOTAL_CAMPUS_BRANCHES} Branches)
             </label>
             <select
               id="alumni-filter-dept"
@@ -139,9 +136,10 @@ export function AlumniPage() {
               value={department}
               onChange={(e) => setDepartment(e.target.value)}
             >
-              {departments.map((dept) => (
-                <option key={dept} value={dept}>
-                  {dept}
+              <option value="All">All Branches ({TOTAL_CAMPUS_BRANCHES} Total Branches)</option>
+              {CAMPUS_BRANCHES.map((branch) => (
+                <option key={branch.code} value={branch.code}>
+                  {branch.label}
                 </option>
               ))}
             </select>

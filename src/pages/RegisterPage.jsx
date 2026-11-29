@@ -5,6 +5,7 @@ import { PasswordField } from '../components/PasswordField';
 import { useAppData } from '../context/AppDataContext';
 import { useToast } from '../hooks/useToast';
 import { getStoredUtmParams } from '../utils/utm';
+import { CAMPUS_BRANCHES, TOTAL_CAMPUS_BRANCHES } from '../data/mockData';
 import './AuthPages.css';
 
 export function RegisterPage() {
@@ -223,7 +224,7 @@ export function RegisterPage() {
 
                 <div className="form-field">
                   <label htmlFor="reg-dept" className="form-label">
-                    Department
+                    Branch / Department ({TOTAL_CAMPUS_BRANCHES} Branches Available)
                   </label>
                   <select
                     id="reg-dept"
@@ -231,18 +232,11 @@ export function RegisterPage() {
                     value={formData.department}
                     onChange={(e) => setFormData({ ...formData, department: e.target.value })}
                   >
-                    <option value="Computer Science & Engineering">
-                      Computer Science &amp; Engineering
-                    </option>
-                    <option value="Electronics & Communication">
-                      Electronics &amp; Communication
-                    </option>
-                    <option value="Artificial Intelligence & Data Science">
-                      Artificial Intelligence &amp; Data Science
-                    </option>
-                    <option value="Design & Human-Computer Interaction">
-                      Design &amp; Human-Computer Interaction
-                    </option>
+                    {CAMPUS_BRANCHES.map((branch) => (
+                      <option key={branch.code} value={branch.name}>
+                        {branch.label}
+                      </option>
+                    ))}
                   </select>
                 </div>
 
