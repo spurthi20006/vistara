@@ -4,6 +4,7 @@ import {
   INITIAL_ALUMNI,
   INITIAL_STUDENTS,
   INITIAL_COMMUNITIES,
+  INITIAL_COMMUNITY_UPDATES,
   INITIAL_PROJECTS,
   INITIAL_QUESTIONS,
   INITIAL_HACKATHONS,
@@ -89,6 +90,7 @@ export function AppDataProvider({ children }) {
   const [alumni, setAlumni] = useState(INITIAL_ALUMNI);
   const [students, setStudents] = useState(INITIAL_STUDENTS);
   const [communities, setCommunities] = useState(INITIAL_COMMUNITIES);
+  const [communityUpdates, setCommunityUpdates] = useState(INITIAL_COMMUNITY_UPDATES);
   const [projects, setProjects] = useState(INITIAL_PROJECTS);
   const [questions, setQuestions] = useState(INITIAL_QUESTIONS);
   const [hackathons] = useState(INITIAL_HACKATHONS);
@@ -204,6 +206,36 @@ export function AppDataProvider({ children }) {
         c.id === communityId && c.joined
           ? { ...c, joined: false, membersCount: Math.max(0, c.membersCount - 1) }
           : c
+      )
+    );
+  }, []);
+
+  const addCommunityUpdate = useCallback(
+    (updateInput) => {
+      const newUpdate = {
+        id: `cupd-${Date.now()}`,
+        communityId: updateInput.communityId || 'general',
+        communityName: updateInput.communityName || 'Campus Community',
+        category: updateInput.category || 'General',
+        author: currentUser ? currentUser.name : 'Campus Member',
+        authorRole: currentUser ? currentUser.roleLabel : 'Student',
+        title: updateInput.title.trim(),
+        content: updateInput.content.trim(),
+        schedule: updateInput.schedule || 'Upcoming',
+        createdAt: new Date().toISOString().slice(0, 10),
+        likesCount: 0,
+        commentsCount: 0,
+      };
+      setCommunityUpdates((prev) => [newUpdate, ...prev]);
+      return newUpdate;
+    },
+    [currentUser]
+  );
+
+  const likeCommunityUpdate = useCallback((updateId) => {
+    setCommunityUpdates((prev) =>
+      prev.map((item) =>
+        item.id === updateId ? { ...item, likesCount: item.likesCount + 1 } : item
       )
     );
   }, []);
@@ -460,6 +492,9 @@ export function AppDataProvider({ children }) {
       communities,
       joinCommunity,
       leaveCommunity,
+      communityUpdates,
+      addCommunityUpdate,
+      likeCommunityUpdate,
       projects,
       addProject,
       deleteProject,
@@ -495,6 +530,9 @@ export function AppDataProvider({ children }) {
       communities,
       joinCommunity,
       leaveCommunity,
+      communityUpdates,
+      addCommunityUpdate,
+      likeCommunityUpdate,
       projects,
       addProject,
       deleteProject,

@@ -29,6 +29,7 @@ export function StudentsPage() {
   const filteredStudents = useMemo(() => {
     const q = searchTerm.trim().toLowerCase();
     return students.filter((student) => {
+      if (currentUser?.id && student.id === currentUser.id) return false;
       const matchesYear = yearFilter === 'All' || student.year === yearFilter;
       const matchesQuery =
         !q ||
@@ -37,7 +38,7 @@ export function StudentsPage() {
           .includes(q);
       return matchesYear && matchesQuery;
     });
-  }, [students, yearFilter, searchTerm]);
+  }, [students, yearFilter, searchTerm, currentUser?.id]);
 
   const handlePeerClick = (student) => {
     if (!currentUser) {

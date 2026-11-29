@@ -1,3 +1,4 @@
+import { useState, useMemo } from 'react';
 import { Link } from 'react-router-dom';
 import { PageMeta } from '../components/PageMeta';
 import { CopyButton } from '../components/CopyButton';
@@ -6,7 +7,120 @@ import { UNIVERSITY_CONTACT } from '../data/mockData';
 import './HomePage.css';
 
 export function HomePage() {
-  const { alumni, students, communities, projects, currentUser } = useAppData();
+  const {
+    alumni,
+    students,
+    communities,
+    projects,
+    questions,
+    communityUpdates,
+    likeCommunityUpdate,
+    upvoteQuestion,
+    currentUser,
+  } = useAppData();
+
+  const [activeTab, setActiveTab] = useState('all');
+  const [searchQuery, setSearchQuery] = useState('');
+  const [likedUpdates, setLikedUpdates] = useState(new Set());
+  const [upvotedQuestions, setUpvotedQuestions] = useState(new Set());
+
+  // Aggregate and normalize all feed items from projects, community updates, and Q&A questions
+  const allFeedItems = useMemo(() => {
+    const projectItems = (projects || []).map((proj) => ({
+      id: `feed-proj-${proj.id}`,
+      originalId: proj.id,
+      feedType: 'project',
+      badgeLabel: 'New Project',
+      author: Array.isArray(proj.team) ? proj.team.join(', ') : 'Student Team',
+      authorRole: 'Student Creator',
+      title: proj.title,
+      summary: proj.summary,
+      date: proj.updatedAt || '2026-11-15',
+      primaryTag: proj.domain,
+      tags: proj.techStack || [],
+      thumbnail: proj.thumbnail,
+      githubUrl: proj.githubUrl,
+      deploymentUrl: proj.deploymentUrl,
+      targetUrl: `/projects/${proj.id}`,
+    }));
+
+    const communityItems = (communityUpdates || []).map((cupd) => ({
+      id: `feed-comm-${cupd.id}`,
+      originalId: cupd.id,
+      feedType: 'community',
+      badgeLabel: 'Community Update',
+      author: cupd.author,
+      authorRole: `${cupd.communityName} · ${cupd.authorRole}`,
+      title: cupd.title,
+      summary: cupd.content,
+      date: cupd.createdAt || '2026-11-20',
+      primaryTag: cupd.category,
+      tags: [cupd.communityName],
+      schedule: cupd.schedule,
+      likesCount: cupd.likesCount,
+      commentsCount: cupd.commentsCount,
+      targetUrl: '/communities',
+    }));
+
+    const questionItems = (questions || []).map((q) => ({
+      id: `feed-q-${q.id}`,
+      originalId: q.id,
+      feedType: 'post',
+      badgeLabel: 'Campus Q&A Post',
+      author: q.author,
+      authorRole: q.authorRole,
+      title: q.title,
+      summary: q.body,
+      date: q.createdAt || '2026-11-10',
+      primaryTag: q.tag,
+      tags: ['Discussion', q.tag],
+      upvotes: q.upvotes,
+      answersCount: q.answers ? q.answers.length : 0,
+      targetUrl: '/questions',
+    }));
+
+    // Interleave and sort chronologically by date descending
+    return [...projectItems, ...communityItems, ...questionItems].sort((a, b) =>
+      b.date.localeCompare(a.date)
+    );
+  }, [projects, communityUpdates, questions]);
+
+  // Filtered by active tab and search query
+  const filteredFeed = useMemo(() => {
+    let items = allFeedItems;
+
+    if (activeTab === 'projects') {
+      items = items.filter((item) => item.feedType === 'project');
+    } else if (activeTab === 'communities') {
+      items = items.filter((item) => item.feedType === 'community');
+    } else if (activeTab === 'posts') {
+      items = items.filter((item) => item.feedType === 'post');
+    }
+
+    const q = searchQuery.trim().toLowerCase();
+    if (!q) return items;
+
+    return items.filter(
+      (item) =>
+        item.title.toLowerCase().includes(q) ||
+        item.summary.toLowerCase().includes(q) ||
+        item.author.toLowerCase().includes(q) ||
+        item.primaryTag.toLowerCase().includes(q) ||
+        item.tags.some((t) => t.toLowerCase().includes(q))
+    );
+  }, [allFeedItems, activeTab, searchQuery]);
+
+  const handleLikeUpdate = (updateId) => {
+    if (likedUpdates.has(updateId)) return;
+    likeCommunityUpdate(updateId);
+    setLikedUpdates((prev) => new Set(prev).add(updateId));
+  };
+
+  const handleUpvoteQuestion = (questionId) => {
+    if (upvotedQuestions.has(questionId)) return;
+    upvoteQuestion(questionId);
+    setUpvotedQuestions((prev) => new Set(prev).add(questionId));
+  };
 
   return (
     <div>
@@ -15,6 +129,7 @@ export function HomePage() {
         description="University Connect unites students, alumni mentors, campus communities, student projects, and hackathons in one accessible portal."
       />
 
+      {/* Hero Section with Total Counts */}
       <section className="hero-section">
         <div className="container hero-grid">
           <div className="hero-content">
@@ -27,34 +142,6 @@ export function HomePage() {
               capstone builds, and join campus hackathons across every engineering and design
               cohort.
             </p>
-            <div className="hero-actions">
-              <Link to="/projects" className="btn hero-btn-primary">
-                Explore Student Projects
-              </Link>
-              <Link to={currentUser ? '/profile' : '/register'} className="btn hero-btn-secondary">
-                {currentUser ? 'Open My Profile' : 'Create Campus Account'}
-              </Link>
-            </div>
-            <dl className="hero-stats">
-              <div className="hero-stat-item">
-                <dt>Alumni Mentors</dt>
-                <dd>{alumni.length}+</dd>
-              </div>
-              <div className="hero-stat-item">
-                <dt>Active Students</dt>
-                <dd>{students.length}+</dd>
-              </div>
-              {currentUser?.role !== 'alumni' && (
-                <div className="hero-stat-item">
-                  <dt>Campus Guilds</dt>
-                  <dd>{communities.length}</dd>
-                </div>
-              )}
-              <div className="hero-stat-item">
-                <dt>Live Projects</dt>
-                <dd>{projects.length}</dd>
-              </div>
-            </dl>
           </div>
 
           <figure className="hero-figure">
@@ -69,89 +156,235 @@ export function HomePage() {
         </div>
       </section>
 
-      <section className="page-section" aria-labelledby="featured-projects-heading">
+      {/* Live Campus Feed Section */}
+      <section className="page-section campus-feed-section" aria-labelledby="campus-feed-heading">
         <div className="container">
-          <div className="page-header-row">
+          <div className="feed-header-wrapper">
             <div className="page-header">
-              <h2 id="featured-projects-heading" className="page-title">
-                Featured Student Builds
+              <span className="feed-live-indicator">
+                <span className="live-dot" aria-hidden="true"></span> Live Activity
+              </span>
+              <h2 id="campus-feed-heading" className="page-title">
+                Campus Feed &amp; What's New
               </h2>
               <p className="page-subtitle">
-                Recent open-source tools and campus utilities built by undergraduate teams with
-                alumni technical reviews.
+                Explore recently published student projects, updates from campus guilds, and active
+                discussions.
               </p>
             </div>
-            <Link to="/projects" className="btn btn-outline">
-              View All Projects
-            </Link>
           </div>
 
-          <div className="card-grid">
-            {projects.slice(0, 3).map((project) => (
-              <article key={project.id} className="card card-interactive">
-                <img
-                  src={project.thumbnail}
-                  alt={`${project.title} preview graphic`}
-                  width="640"
-                  height="400"
-                  loading="lazy"
-                  className="project-card-thumb"
-                />
-                <span className="tag">{project.domain}</span>
-                <h3 className="card-heading">
-                  <Link to={`/projects/${project.id}`}>{project.title}</Link>
-                </h3>
-                <p className="card-muted">{project.summary}</p>
-                <div className="link-row">
-                  <a
-                    href={project.githubUrl}
-                    target="_blank"
-                    rel="noopener noreferrer"
-                  >
-                    GitHub Repository
-                  </a>
-                  <CopyButton text={project.githubUrl} label="Copy GitHub URL" />
-                </div>
-              </article>
-            ))}
-          </div>
-        </div>
-      </section>
-
-      {currentUser?.role !== 'alumni' && (
-        <section className="page-section home-band-alt" aria-labelledby="communities-preview-heading">
-          <div className="container">
-            <div className="page-header-row">
-              <div className="page-header">
-                <h2 id="communities-preview-heading" className="page-title">
-                  Active Campus Communities
-                </h2>
-                <p className="page-subtitle">
-                  Join weekly study circles, hardware labs, and peer design critiques across campus.
-                </p>
-              </div>
-              <Link to="/communities" className="btn btn-outline">
-                Browse Communities
-              </Link>
+          {/* Feed Filter Bar: Tabs & Search */}
+          <div className="feed-filter-bar">
+            <div className="feed-tabs" role="tablist" aria-label="Filter campus feed">
+              <button
+                type="button"
+                role="tab"
+                aria-selected={activeTab === 'all'}
+                className={`feed-tab-btn ${activeTab === 'all' ? 'active' : ''}`}
+                onClick={() => setActiveTab('all')}
+              >
+                All Feed <span className="tab-badge">{allFeedItems.length}</span>
+              </button>
+              <button
+                type="button"
+                role="tab"
+                aria-selected={activeTab === 'projects'}
+                className={`feed-tab-btn ${activeTab === 'projects' ? 'active' : ''}`}
+                onClick={() => setActiveTab('projects')}
+              >
+                🚀 New Projects{' '}
+                <span className="tab-badge">
+                  {allFeedItems.filter((i) => i.feedType === 'project').length}
+                </span>
+              </button>
+              <button
+                type="button"
+                role="tab"
+                aria-selected={activeTab === 'communities'}
+                className={`feed-tab-btn ${activeTab === 'communities' ? 'active' : ''}`}
+                onClick={() => setActiveTab('communities')}
+              >
+                📢 Community Updates{' '}
+                <span className="tab-badge">
+                  {allFeedItems.filter((i) => i.feedType === 'community').length}
+                </span>
+              </button>
+              <button
+                type="button"
+                role="tab"
+                aria-selected={activeTab === 'posts'}
+                className={`feed-tab-btn ${activeTab === 'posts' ? 'active' : ''}`}
+                onClick={() => setActiveTab('posts')}
+              >
+                💬 Q&amp;A Posts{' '}
+                <span className="tab-badge">
+                  {allFeedItems.filter((i) => i.feedType === 'post').length}
+                </span>
+              </button>
             </div>
 
-            <div className="card-grid">
-              {communities.slice(0, 3).map((community) => (
-                <article key={community.id} className="card card-interactive">
-                  <div className="community-card-top">
-                    <span className="tag">{community.category}</span>
-                    <span className="card-meta-count">{community.membersCount} members</span>
+            <div className="feed-search-wrap">
+              <label htmlFor="feed-search-input" className="sr-only">
+                Search feed
+              </label>
+              <input
+                id="feed-search-input"
+                type="search"
+                className="form-input feed-search-input"
+                placeholder="Filter by keyword, tech, or author..."
+                value={searchQuery}
+                onChange={(e) => setSearchQuery(e.target.value)}
+              />
+            </div>
+          </div>
+
+          {/* Feed Cards List */}
+          {filteredFeed.length === 0 ? (
+            <div className="card feed-empty-card">
+              <h3>No updates match your filter</h3>
+              <p className="card-muted">Try adjusting your search terms or clearing the filter.</p>
+              <button
+                type="button"
+                className="btn btn-outline btn-sm"
+                onClick={() => {
+                  setActiveTab('all');
+                  setSearchQuery('');
+                }}
+              >
+                Reset Feed
+              </button>
+            </div>
+          ) : (
+            <div className="feed-grid">
+              {filteredFeed.map((item) => (
+                <article
+                  key={item.id}
+                  className={`card feed-card feed-card-${item.feedType} card-interactive`}
+                >
+                  {/* Card Top / Author Row */}
+                  <div className="feed-card-header">
+                    <div className="feed-author-meta">
+                      <div className={`feed-avatar-pill feed-avatar-${item.feedType}`} aria-hidden="true">
+                        {item.feedType === 'project' && '🚀'}
+                        {item.feedType === 'community' && '📢'}
+                        {item.feedType === 'post' && '💬'}
+                      </div>
+                      <div>
+                        <div className="feed-author-name">{item.author}</div>
+                        <div className="feed-author-role">{item.authorRole}</div>
+                      </div>
+                    </div>
+                    <div className="feed-header-right">
+                      <span className={`tag feed-type-tag feed-type-${item.feedType}`}>
+                        {item.badgeLabel}
+                      </span>
+                      <time className="feed-date" dateTime={item.date}>
+                        {item.date}
+                      </time>
+                    </div>
                   </div>
-                  <h3 className="card-heading">{community.name}</h3>
-                  <p className="card-muted">{community.description}</p>
-                  <p className="community-schedule">{community.meetingSchedule}</p>
+
+                  {/* Card Content */}
+                  <div className="feed-card-body">
+                    <h3 className="feed-item-title">
+                      <Link to={item.targetUrl}>{item.title}</Link>
+                    </h3>
+                    <p className="feed-item-summary">{item.summary}</p>
+
+                    {/* Project Specific Preview Thumbnail */}
+                    {item.feedType === 'project' && item.thumbnail && (
+                      <div className="feed-project-preview">
+                        <img
+                          src={item.thumbnail}
+                          alt={`${item.title} preview screenshot`}
+                          width="640"
+                          height="360"
+                          loading="lazy"
+                          className="feed-project-thumb"
+                        />
+                      </div>
+                    )}
+
+                    {/* Community Schedule Banner */}
+                    {item.feedType === 'community' && item.schedule && (
+                      <div className="feed-schedule-badge">
+                        <span aria-hidden="true">🗓️</span>
+                        <span>{item.schedule}</span>
+                      </div>
+                    )}
+                  </div>
+
+                  {/* Card Footer: Tags & Actions */}
+                  <div className="feed-card-footer">
+                    <div className="feed-tags-list">
+                      <span className="tag feed-primary-tag">{item.primaryTag}</span>
+                      {item.tags.slice(0, 3).map((tag) => (
+                        <span key={tag} className="tag tag-sm">
+                          {tag}
+                        </span>
+                      ))}
+                    </div>
+
+                    <div className="feed-card-actions">
+                      {item.feedType === 'project' && (
+                        <>
+                          {item.githubUrl && (
+                            <CopyButton text={item.githubUrl} label="Copy Repo" />
+                          )}
+                          <Link to={item.targetUrl} className="btn btn-outline btn-sm">
+                            View Project →
+                          </Link>
+                        </>
+                      )}
+
+                      {item.feedType === 'community' && (
+                        <>
+                          <button
+                            type="button"
+                            className={`btn btn-sm ${
+                              likedUpdates.has(item.originalId) ? 'btn-primary' : 'btn-outline'
+                            }`}
+                            onClick={() => handleLikeUpdate(item.originalId)}
+                            aria-label={`Like update. Currently ${item.likesCount} likes.`}
+                          >
+                            👍 {item.likesCount}
+                          </button>
+                          <Link to="/communities" className="btn btn-outline btn-sm">
+                            Join Guild →
+                          </Link>
+                        </>
+                      )}
+
+                      {item.feedType === 'post' && (
+                        <>
+                          <button
+                            type="button"
+                            className={`btn btn-sm ${
+                              upvotedQuestions.has(item.originalId) ? 'btn-primary' : 'btn-outline'
+                            }`}
+                            onClick={() => handleUpvoteQuestion(item.originalId)}
+                            aria-label={`Upvote question. Currently ${item.upvotes} upvotes.`}
+                          >
+                            ▲ {item.upvotes} Upvotes
+                          </button>
+                          <Link to="/questions" className="btn btn-outline btn-sm">
+                            {item.answersCount > 0
+                              ? `${item.answersCount} Answers →`
+                              : 'Answer Post →'}
+                          </Link>
+                        </>
+                      )}
+                    </div>
+                  </div>
                 </article>
               ))}
             </div>
-          </div>
-        </section>
-      )}
+          )}
+        </div>
+      </section>
 
+      {/* Campus Coordinator Desk / Contact Help Band */}
       <section className="page-section home-cta-band" aria-labelledby="campus-help-heading">
         <div className="container home-cta-card">
           <div>
@@ -166,11 +399,9 @@ export function HomePage() {
             <Link to="/questions" className="btn btn-primary">
               Ask in Q&amp;A Forum
             </Link>
-            {currentUser?.role !== 'alumni' && (
-              <Link to="/hackathons" className="btn btn-outline">
-                Explore Hackathons
-              </Link>
-            )}
+            <Link to="/hackathons" className="btn btn-outline">
+              Explore Hackathons
+            </Link>
           </div>
         </div>
       </section>
