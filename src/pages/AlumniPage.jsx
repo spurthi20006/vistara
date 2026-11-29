@@ -43,12 +43,12 @@ export function AlumniPage() {
       showToast({
         type: 'info',
         title: 'Sign in required',
-        message: 'Please sign in to connect with alumni mentors.',
+        message: 'Please sign in to connect with alumni.',
       });
       return;
     }
 
-    if (currentUser.role === 'alumni') {
+    if (currentUser.id === person.id) {
       return;
     }
 
@@ -218,7 +218,7 @@ export function AlumniPage() {
                         Message
                       </Link>
                     )}
-                    {currentUser?.role !== 'alumni' && (
+                    {person.id !== currentUser?.id && (
                       <>
                         {isIncoming ? (
                           <button
