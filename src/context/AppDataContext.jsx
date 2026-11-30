@@ -5,6 +5,7 @@ import {
   INITIAL_STUDENTS,
   INITIAL_COMMUNITIES,
   INITIAL_COMMUNITY_UPDATES,
+  INITIAL_ALUMNI_POSTS,
   INITIAL_PROJECTS,
   INITIAL_QUESTIONS,
   INITIAL_HACKATHONS,
@@ -64,6 +65,38 @@ const DEFAULT_MEMBER_PROFILES = {
     lookingForTeam: true,
     preferredTrack: 'Campus Sustainability',
     bio: 'Building real-time campus shuttle telemetry and organizing weekly peer code reviews for first-year students.',
+    certificates: [
+      {
+        id: 'cert-1',
+        title: 'AWS Certified Solutions Architect - Associate',
+        issuer: 'Amazon Web Services',
+        url: 'https://aws.amazon.com/verification/1IP22CS042-AWS',
+        issueDate: 'October 2026',
+      },
+      {
+        id: 'cert-2',
+        title: 'Meta Frontend Developer Professional Certificate',
+        issuer: 'Coursera / Meta',
+        url: 'https://coursera.org/verify/META-KABIR-2026',
+        issueDate: 'July 2026',
+      },
+    ],
+    experiences: [
+      {
+        id: 'exp-1',
+        role: 'Backend Engineering Intern',
+        company: 'Indraprastha Transit Labs',
+        duration: 'June 2026 - August 2026',
+        description: 'Engineered real-time GPS ingest service for 20+ campus electric shuttles using Node.js and Redis, cutting dispatch delay by 40%.',
+      },
+      {
+        id: 'exp-2',
+        role: 'Technical Lead & Open Source Mentor',
+        company: 'Campus Systems & Cloud Guild',
+        duration: 'August 2025 - Present',
+        description: 'Conduct weekly peer code reviews and mentor 40+ first-year students on containerization, WebSockets, and Git workflows.',
+      },
+    ],
     updatedAt: '2026-11-18',
   },
   alumni: {
@@ -91,6 +124,7 @@ export function AppDataProvider({ children }) {
   const [students, setStudents] = useState(INITIAL_STUDENTS);
   const [communities, setCommunities] = useState(INITIAL_COMMUNITIES);
   const [communityUpdates, setCommunityUpdates] = useState(INITIAL_COMMUNITY_UPDATES);
+  const [alumniPosts, setAlumniPosts] = useLocalStorage('uc-alumni-posts', INITIAL_ALUMNI_POSTS);
   const [projects, setProjects] = useState(INITIAL_PROJECTS);
   const [questions, setQuestions] = useState(INITIAL_QUESTIONS);
   const [hackathons] = useState(INITIAL_HACKATHONS);
@@ -239,6 +273,41 @@ export function AppDataProvider({ children }) {
       )
     );
   }, []);
+
+  const addAlumniPost = useCallback(
+    (postInput) => {
+      const newPost = {
+        id: `apost-${Date.now()}`,
+        authorId: currentUser ? currentUser.id : 'alm-aarav-mehta',
+        author: currentUser ? currentUser.name : 'Aarav Mehta',
+        authorRole: currentUser?.jobRole
+          ? `${currentUser.jobRole} at ${currentUser.company || 'Alumni Network'}`
+          : 'Alumni Mentor',
+        title: postInput.title.trim(),
+        content: postInput.content.trim(),
+        category: postInput.category || 'Mentorship',
+        linkUrl: postInput.linkUrl ? postInput.linkUrl.trim() : '',
+        schedule: postInput.schedule ? postInput.schedule.trim() : '',
+        createdAt: new Date().toISOString().slice(0, 10),
+        likesCount: 0,
+        commentsCount: 0,
+      };
+      setAlumniPosts((prev) => [newPost, ...prev]);
+      return newPost;
+    },
+    [currentUser, setAlumniPosts]
+  );
+
+  const likeAlumniPost = useCallback(
+    (postId) => {
+      setAlumniPosts((prev) =>
+        prev.map((post) =>
+          post.id === postId ? { ...post, likesCount: post.likesCount + 1 } : post
+        )
+      );
+    },
+    [setAlumniPosts]
+  );
 
   const addProject = useCallback(
     (projectInput) => {
@@ -495,6 +564,9 @@ export function AppDataProvider({ children }) {
       communityUpdates,
       addCommunityUpdate,
       likeCommunityUpdate,
+      alumniPosts,
+      addAlumniPost,
+      likeAlumniPost,
       projects,
       addProject,
       deleteProject,
@@ -533,6 +605,9 @@ export function AppDataProvider({ children }) {
       communityUpdates,
       addCommunityUpdate,
       likeCommunityUpdate,
+      alumniPosts,
+      addAlumniPost,
+      likeAlumniPost,
       projects,
       addProject,
       deleteProject,

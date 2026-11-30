@@ -1,6 +1,7 @@
 import { useState, useRef } from 'react';
 import { Link } from 'react-router-dom';
 import { PageMeta } from '../components/PageMeta';
+import { CopyButton } from '../components/CopyButton';
 import { useAppData } from '../context/AppDataContext';
 import { useToast } from '../hooks/useToast';
 import { formatLastUpdated } from '../utils/dateFormat';
@@ -8,7 +9,7 @@ import { CAMPUS_BRANCHES, TOTAL_CAMPUS_BRANCHES } from '../data/mockData';
 import './ProfileDetailPage.css';
 
 export function MyProfilePage() {
-  const { currentUser, updateCurrentUserProfile } = useAppData();
+  const { currentUser, updateCurrentUserProfile, alumniPosts, addAlumniPost } = useAppData();
   const { showToast } = useToast();
 
   const isAlumni = currentUser?.role === 'alumni';
@@ -33,6 +34,43 @@ export function MyProfilePage() {
   }));
   const [errors, setErrors] = useState({});
   const [savedSuccess, setSavedSuccess] = useState(false);
+
+  // Student: Certificates & Experience state
+  const [certificates, setCertificates] = useState(() => {
+    return Array.isArray(currentUser?.certificates) ? currentUser.certificates : [];
+  });
+  const [showAddCert, setShowAddCert] = useState(false);
+  const [newCert, setNewCert] = useState({
+    title: '',
+    issuer: '',
+    url: '',
+    issueDate: '',
+  });
+
+  const [experiences, setExperiences] = useState(() => {
+    return Array.isArray(currentUser?.experiences) ? currentUser.experiences : [];
+  });
+  const [showAddExp, setShowAddExp] = useState(false);
+  const [newExp, setNewExp] = useState({
+    role: '',
+    company: '',
+    duration: '',
+    description: '',
+  });
+
+  // Alumni: + Post state
+  const [isAlumniPostOpen, setIsAlumniPostOpen] = useState(false);
+  const [alumniPostForm, setAlumniPostForm] = useState({
+    title: '',
+    category: 'Mentorship',
+    content: '',
+    linkUrl: '',
+    schedule: '',
+  });
+
+  const myAlumniPosts = (alumniPosts || []).filter(
+    (p) => p.authorId === currentUser?.id || p.author === currentUser?.name
+  );
 
   const refs = {
     name: useRef(null),
@@ -122,6 +160,110 @@ export function MyProfilePage() {
     return nextErrors;
   };
 
+  const handleAddCertificate = (e) => {
+    e.preventDefault();
+    if (!newCert.title.trim()) {
+      showToast({ type: 'error', title: 'Missing title', message: 'Enter certificate title.' });
+      return;
+    }
+    const createdCert = {
+      id: `cert-${Date.now()}`,
+      title: newCert.title.trim(),
+      issuer: newCert.issuer.trim() || 'Verified Authority',
+      url: newCert.url.trim(),
+      issueDate: newCert.issueDate.trim() || 'Recently Issued',
+    };
+    const updated = [...certificates, createdCert];
+    setCertificates(updated);
+    setNewCert({ title: '', issuer: '', url: '', issueDate: '' });
+    setShowAddCert(false);
+    updateCurrentUserProfile({ certificates: updated });
+    showToast({
+      type: 'success',
+      title: 'Certificate Added',
+      message: 'Certificate and verification link have been saved to your profile.',
+    });
+  };
+
+  const handleRemoveCertificate = (certId) => {
+    const updated = certificates.filter((c) => c.id !== certId);
+    setCertificates(updated);
+    updateCurrentUserProfile({ certificates: updated });
+    showToast({
+      type: 'info',
+      title: 'Certificate Removed',
+      message: 'The credential has been removed from your profile.',
+    });
+  };
+
+  const handleAddExperience = (e) => {
+    e.preventDefault();
+    if (!newExp.role.trim() || !newExp.company.trim()) {
+      showToast({ type: 'error', title: 'Missing fields', message: 'Enter role and company.' });
+      return;
+    }
+    const createdExp = {
+      id: `exp-${Date.now()}`,
+      role: newExp.role.trim(),
+      company: newExp.company.trim(),
+      duration: newExp.duration.trim() || 'Present',
+      description: newExp.description.trim(),
+    };
+    const updated = [...experiences, createdExp];
+    setExperiences(updated);
+    setNewExp({ role: '', company: '', duration: '', description: '' });
+    setShowAddExp(false);
+    updateCurrentUserProfile({ experiences: updated });
+    showToast({
+      type: 'success',
+      title: 'Experience Added',
+      message: 'Experience item saved to your student profile.',
+    });
+  };
+
+  const handleRemoveExperience = (expId) => {
+    const updated = experiences.filter((e) => e.id !== expId);
+    setExperiences(updated);
+    updateCurrentUserProfile({ experiences: updated });
+    showToast({
+      type: 'info',
+      title: 'Experience Removed',
+      message: 'Experience entry removed.',
+    });
+  };
+
+  const handlePublishAlumniPost = (e) => {
+    e.preventDefault();
+    if (!alumniPostForm.title.trim() || !alumniPostForm.content.trim()) {
+      showToast({
+        type: 'error',
+        title: 'Incomplete Post',
+        message: 'Please provide both title and content for your announcement.',
+      });
+      return;
+    }
+    addAlumniPost({
+      title: alumniPostForm.title,
+      category: alumniPostForm.category,
+      content: alumniPostForm.content,
+      linkUrl: alumniPostForm.linkUrl,
+      schedule: alumniPostForm.schedule,
+    });
+    showToast({
+      type: 'success',
+      title: 'Post Published!',
+      message: 'Your alumni broadcast post is now live on the Campus Feed.',
+    });
+    setAlumniPostForm({
+      title: '',
+      category: 'Mentorship',
+      content: '',
+      linkUrl: '',
+      schedule: '',
+    });
+    setIsAlumniPostOpen(false);
+  };
+
   const handleSubmit = (event) => {
     event.preventDefault();
     const validationErrors = validateProfile();
@@ -155,6 +297,8 @@ export function MyProfilePage() {
         .map((s) => s.trim())
         .filter(Boolean),
       bio: formState.bio.trim(),
+      certificates,
+      experiences,
     });
 
     setSavedSuccess(true);
@@ -182,6 +326,18 @@ export function MyProfilePage() {
               Signed in as <strong>{currentUser.name}</strong> ({currentUser.roleLabel})
             </p>
           </div>
+          {isAlumni && (
+            <div className="profile-header-actions">
+              <button
+                type="button"
+                className="btn btn-primary btn-alumni-post"
+                onClick={() => setIsAlumniPostOpen(true)}
+                aria-label="Create alumni broadcast post"
+              >
+                + Post
+              </button>
+            </div>
+          )}
         </div>
 
         <article className="card profile-panel">
@@ -442,6 +598,350 @@ export function MyProfilePage() {
                 )}
               </div>
 
+              {/* Student Only: Certificates + URL Links Section */}
+              {!isAlumni && (
+                <div className="profile-edit-subcard" id="certificates-section">
+                  <div className="profile-subcard-header">
+                    <div>
+                      <h3 className="profile-subcard-title">
+                        Certificates &amp; Verified Credentials ({certificates.length})
+                      </h3>
+                      <p className="card-muted">
+                        Add certificates from AWS, Coursera, Meta, etc., along with direct verification URLs.
+                      </p>
+                    </div>
+                    {!showAddCert && (
+                      <button
+                        type="button"
+                        className="btn btn-outline btn-sm"
+                        onClick={() => setShowAddCert(true)}
+                      >
+                        + Add Certificate
+                      </button>
+                    )}
+                  </div>
+
+                  {showAddCert && (
+                    <div className="inline-add-box">
+                      <h4>Add New Certificate &amp; Link</h4>
+                      <div className="form-field">
+                        <label htmlFor="cert-new-title" className="form-label">
+                          Certificate Title *
+                        </label>
+                        <input
+                          id="cert-new-title"
+                          type="text"
+                          className="form-input"
+                          placeholder="e.g. AWS Certified Solutions Architect"
+                          value={newCert.title}
+                          onChange={(e) => setNewCert({ ...newCert, title: e.target.value })}
+                        />
+                      </div>
+                      <div className="two-col-grid">
+                        <div className="form-field">
+                          <label htmlFor="cert-new-issuer" className="form-label">
+                            Issuing Organization
+                          </label>
+                          <input
+                            id="cert-new-issuer"
+                            type="text"
+                            className="form-input"
+                            placeholder="e.g. Amazon Web Services, Meta, Coursera"
+                            value={newCert.issuer}
+                            onChange={(e) => setNewCert({ ...newCert, issuer: e.target.value })}
+                          />
+                        </div>
+                        <div className="form-field">
+                          <label htmlFor="cert-new-date" className="form-label">
+                            Issue Date
+                          </label>
+                          <input
+                            id="cert-new-date"
+                            type="text"
+                            className="form-input"
+                            placeholder="e.g. October 2026"
+                            value={newCert.issueDate}
+                            onChange={(e) => setNewCert({ ...newCert, issueDate: e.target.value })}
+                          />
+                        </div>
+                      </div>
+                      <div className="form-field">
+                        <label htmlFor="cert-new-url" className="form-label">
+                          Certificate Verification Link (URL) *
+                        </label>
+                        <input
+                          id="cert-new-url"
+                          type="url"
+                          className="form-input"
+                          placeholder="https://coursera.org/verify/... or https://aws.amazon.com/..."
+                          value={newCert.url}
+                          onChange={(e) => setNewCert({ ...newCert, url: e.target.value })}
+                        />
+                      </div>
+                      <div className="card-actions-row">
+                        <button
+                          type="button"
+                          className="btn btn-outline btn-sm"
+                          onClick={() => {
+                            setShowAddCert(false);
+                            setNewCert({ title: '', issuer: '', url: '', issueDate: '' });
+                          }}
+                        >
+                          Cancel
+                        </button>
+                        <button
+                          type="button"
+                          className="btn btn-primary btn-sm"
+                          onClick={handleAddCertificate}
+                        >
+                          Save Certificate
+                        </button>
+                      </div>
+                    </div>
+                  )}
+
+                  {certificates.length === 0 ? (
+                    <p className="empty-subtext">
+                      No certificates added yet. Click &quot;+ Add Certificate&quot; to showcase your verified credentials.
+                    </p>
+                  ) : (
+                    <div className="cert-items-grid">
+                      {certificates.map((cert) => (
+                        <div key={cert.id} className="cert-item-card">
+                          <div className="cert-item-top">
+                            <div>
+                              <h4 className="cert-title">{cert.title}</h4>
+                              <p className="cert-meta">
+                                {cert.issuer} {cert.issueDate && `· ${cert.issueDate}`}
+                              </p>
+                            </div>
+                            <button
+                              type="button"
+                              className="btn-icon-delete"
+                              onClick={() => handleRemoveCertificate(cert.id)}
+                              aria-label={`Remove certificate ${cert.title}`}
+                              title="Remove certificate"
+                            >
+                              &times;
+                            </button>
+                          </div>
+                          {cert.url && (
+                            <div className="cert-link-row">
+                              <a
+                                href={cert.url}
+                                target="_blank"
+                                rel="noopener noreferrer"
+                                className="cert-link-text"
+                              >
+                                🔗 {cert.url}
+                              </a>
+                              <CopyButton text={cert.url} label="Copy Link" />
+                            </div>
+                          )}
+                        </div>
+                      ))}
+                    </div>
+                  )}
+                </div>
+              )}
+
+              {/* Student Only: Experience & Internships Section */}
+              {!isAlumni && (
+                <div className="profile-edit-subcard" id="experience-section">
+                  <div className="profile-subcard-header">
+                    <div>
+                      <h3 className="profile-subcard-title">
+                        Experience &amp; Internships ({experiences.length})
+                      </h3>
+                      <p className="card-muted">
+                        Add internships, research labs, or campus technical club roles.
+                      </p>
+                    </div>
+                    {!showAddExp && (
+                      <button
+                        type="button"
+                        className="btn btn-outline btn-sm"
+                        onClick={() => setShowAddExp(true)}
+                      >
+                        + Add Experience
+                      </button>
+                    )}
+                  </div>
+
+                  {showAddExp && (
+                    <div className="inline-add-box">
+                      <h4>Add Experience / Internship</h4>
+                      <div className="two-col-grid">
+                        <div className="form-field">
+                          <label htmlFor="exp-new-role" className="form-label">
+                            Role / Title *
+                          </label>
+                          <input
+                            id="exp-new-role"
+                            type="text"
+                            className="form-input"
+                            placeholder="e.g. Backend Engineering Intern"
+                            value={newExp.role}
+                            onChange={(e) => setNewExp({ ...newExp, role: e.target.value })}
+                          />
+                        </div>
+                        <div className="form-field">
+                          <label htmlFor="exp-new-company" className="form-label">
+                            Company / Organization *
+                          </label>
+                          <input
+                            id="exp-new-company"
+                            type="text"
+                            className="form-input"
+                            placeholder="e.g. Indraprastha Transit Labs"
+                            value={newExp.company}
+                            onChange={(e) => setNewExp({ ...newExp, company: e.target.value })}
+                          />
+                        </div>
+                      </div>
+                      <div className="form-field">
+                        <label htmlFor="exp-new-dur" className="form-label">
+                          Duration / Period
+                        </label>
+                        <input
+                          id="exp-new-dur"
+                          type="text"
+                          className="form-input"
+                          placeholder="e.g. June 2026 - August 2026"
+                          value={newExp.duration}
+                          onChange={(e) => setNewExp({ ...newExp, duration: e.target.value })}
+                        />
+                      </div>
+                      <div className="form-field">
+                        <label htmlFor="exp-new-desc" className="form-label">
+                          Description &amp; Key Contributions
+                        </label>
+                        <textarea
+                          id="exp-new-desc"
+                          className="form-textarea"
+                          rows={3}
+                          placeholder="Describe your responsibilities, tech stack, and impact..."
+                          value={newExp.description}
+                          onChange={(e) => setNewExp({ ...newExp, description: e.target.value })}
+                        />
+                      </div>
+                      <div className="card-actions-row">
+                        <button
+                          type="button"
+                          className="btn btn-outline btn-sm"
+                          onClick={() => {
+                            setShowAddExp(false);
+                            setNewExp({ role: '', company: '', duration: '', description: '' });
+                          }}
+                        >
+                          Cancel
+                        </button>
+                        <button
+                          type="button"
+                          className="btn btn-primary btn-sm"
+                          onClick={handleAddExperience}
+                        >
+                          Save Experience
+                        </button>
+                      </div>
+                    </div>
+                  )}
+
+                  {experiences.length === 0 ? (
+                    <p className="empty-subtext">
+                      No work or internship experience listed yet. Click &quot;+ Add Experience&quot; to showcase your hands-on work.
+                    </p>
+                  ) : (
+                    <div className="exp-items-stack">
+                      {experiences.map((exp) => (
+                        <div key={exp.id} className="exp-item-card">
+                          <div className="exp-item-top">
+                            <div>
+                              <h4 className="exp-role">{exp.role}</h4>
+                              <p className="exp-company">
+                                <strong>{exp.company}</strong> · <span>{exp.duration}</span>
+                              </p>
+                            </div>
+                            <button
+                              type="button"
+                              className="btn-icon-delete"
+                              onClick={() => handleRemoveExperience(exp.id)}
+                              aria-label={`Remove experience ${exp.role}`}
+                              title="Remove experience"
+                            >
+                              &times;
+                            </button>
+                          </div>
+                          {exp.description && (
+                            <p className="exp-desc">{exp.description}</p>
+                          )}
+                        </div>
+                      ))}
+                    </div>
+                  )}
+                </div>
+              )}
+
+              {/* Alumni Only: Published Announcements & + Post Section */}
+              {isAlumni && (
+                <div className="profile-edit-subcard alumni-posts-subcard">
+                  <div className="profile-subcard-header">
+                    <div>
+                      <h3 className="profile-subcard-title">
+                        My Published Alumni Posts ({myAlumniPosts.length})
+                      </h3>
+                      <p className="card-muted">
+                        Broadcast session invites, AMA dates, job referrals, or career guidance to students.
+                      </p>
+                    </div>
+                    <button
+                      type="button"
+                      className="btn btn-primary btn-sm btn-alumni-post"
+                      onClick={() => setIsAlumniPostOpen(true)}
+                    >
+                      + Post
+                    </button>
+                  </div>
+
+                  {myAlumniPosts.length === 0 ? (
+                    <p className="empty-subtext">
+                      You haven&apos;t published any alumni posts yet. Click &quot;+ Post&quot; to share guidance or an AMA on the Campus Live Feed.
+                    </p>
+                  ) : (
+                    <div className="alumni-posts-list">
+                      {myAlumniPosts.map((post) => (
+                        <div key={post.id} className="alumni-profile-post-card">
+                          <div className="post-header-line">
+                            <span className="tag">{post.category}</span>
+                            <span className="card-muted">{post.createdAt}</span>
+                          </div>
+                          <h4 className="post-title">{post.title}</h4>
+                          <p className="post-content">{post.content}</p>
+                          {post.schedule && (
+                            <div className="post-schedule-badge">
+                              🗓️ {post.schedule}
+                            </div>
+                          )}
+                          <div className="post-stats-row">
+                            <span>❤️ {post.likesCount || 0} Likes</span>
+                            {post.linkUrl && (
+                              <a
+                                href={post.linkUrl}
+                                target="_blank"
+                                rel="noopener noreferrer"
+                                className="btn btn-outline btn-sm"
+                              >
+                                Open Resource Link ↗
+                              </a>
+                            )}
+                          </div>
+                        </div>
+                      ))}
+                    </div>
+                  )}
+                </div>
+              )}
+
               <div>
                 <button type="submit" className="btn btn-primary">
                   Save Profile Changes
@@ -455,6 +955,131 @@ export function MyProfilePage() {
           </footer>
         </article>
       </div>
+
+      {/* Alumni Post Composer Modal */}
+      {isAlumni && isAlumniPostOpen && (
+        <div
+          className="modal-backdrop"
+          role="dialog"
+          aria-modal="true"
+          aria-labelledby="modal-prof-post-title"
+        >
+          <div className="modal-content card">
+            <div className="modal-header">
+              <h3 id="modal-prof-post-title">Publish Alumni Announcement / Post</h3>
+              <button
+                type="button"
+                className="modal-close-btn"
+                onClick={() => setIsAlumniPostOpen(false)}
+                aria-label="Close modal"
+              >
+                &times;
+              </button>
+            </div>
+            <form onSubmit={handlePublishAlumniPost} className="modal-form">
+              <div className="form-group">
+                <label htmlFor="alumni-prof-title" className="form-label">
+                  Post Title *
+                </label>
+                <input
+                  id="alumni-prof-title"
+                  type="text"
+                  className="form-input"
+                  required
+                  placeholder="e.g. System Design AMA or Intern Referrals"
+                  value={alumniPostForm.title}
+                  onChange={(e) =>
+                    setAlumniPostForm({ ...alumniPostForm, title: e.target.value })
+                  }
+                />
+              </div>
+
+              <div className="modal-form-row">
+                <div className="form-group">
+                  <label htmlFor="alumni-prof-cat" className="form-label">
+                    Category
+                  </label>
+                  <select
+                    id="alumni-prof-cat"
+                    className="form-select"
+                    value={alumniPostForm.category}
+                    onChange={(e) =>
+                      setAlumniPostForm({ ...alumniPostForm, category: e.target.value })
+                    }
+                  >
+                    <option value="Mentorship">Mentorship</option>
+                    <option value="Hiring & Referrals">Hiring &amp; Referrals</option>
+                    <option value="Industry Insights">Industry Insights</option>
+                    <option value="Research & Careers">Research &amp; Careers</option>
+                    <option value="General Advice">General Advice</option>
+                  </select>
+                </div>
+                <div className="form-group">
+                  <label htmlFor="alumni-prof-time" className="form-label">
+                    Session / Date (Optional)
+                  </label>
+                  <input
+                    id="alumni-prof-time"
+                    type="text"
+                    className="form-input"
+                    placeholder="e.g. Saturday · 6:00 PM"
+                    value={alumniPostForm.schedule}
+                    onChange={(e) =>
+                      setAlumniPostForm({ ...alumniPostForm, schedule: e.target.value })
+                    }
+                  />
+                </div>
+              </div>
+
+              <div className="form-group">
+                <label htmlFor="alumni-prof-link" className="form-label">
+                  External URL / Resource Link (Optional)
+                </label>
+                <input
+                  id="alumni-prof-link"
+                  type="url"
+                  className="form-input"
+                  placeholder="https://..."
+                  value={alumniPostForm.linkUrl}
+                  onChange={(e) =>
+                    setAlumniPostForm({ ...alumniPostForm, linkUrl: e.target.value })
+                  }
+                />
+              </div>
+
+              <div className="form-group">
+                <label htmlFor="alumni-prof-content" className="form-label">
+                  Post Message Content *
+                </label>
+                <textarea
+                  id="alumni-prof-content"
+                  className="form-textarea"
+                  rows={4}
+                  required
+                  placeholder="Share details, open roles, advice, or agenda for students..."
+                  value={alumniPostForm.content}
+                  onChange={(e) =>
+                    setAlumniPostForm({ ...alumniPostForm, content: e.target.value })
+                  }
+                />
+              </div>
+
+              <div className="modal-actions">
+                <button
+                  type="button"
+                  className="btn btn-outline"
+                  onClick={() => setIsAlumniPostOpen(false)}
+                >
+                  Cancel
+                </button>
+                <button type="submit" className="btn btn-primary">
+                  Publish to Campus Feed
+                </button>
+              </div>
+            </form>
+          </div>
+        </div>
+      )}
     </section>
   );
 }

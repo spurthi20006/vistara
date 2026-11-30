@@ -24,25 +24,15 @@ export function StudentsPage() {
   }, []);
 
   const years = useMemo(() => {
-    const canonicalOrder = ['1st Year B.E', '2nd Year B.E', '3rd Year B.E', '4th Year B.E'];
-    const fromData = Array.from(new Set(students.map((s) => s.year)));
-    const allYears = Array.from(new Set([...canonicalOrder, ...fromData]));
-    allYears.sort((a, b) => {
-      const idxA = canonicalOrder.indexOf(a);
-      const idxB = canonicalOrder.indexOf(b);
-      if (idxA !== -1 && idxB !== -1) return idxA - idxB;
-      if (idxA !== -1) return -1;
-      if (idxB !== -1) return 1;
-      return a.localeCompare(b);
-    });
-    return ['All', ...allYears];
-  }, [students]);
+    return ['All', '1st Year B.E', '2nd Year B.E', '3rd Year B.E', '4th Year B.E'];
+  }, []);
 
   const filteredStudents = useMemo(() => {
     const q = searchTerm.trim().toLowerCase();
     return students.filter((student) => {
       if (currentUser?.id && student.id === currentUser.id) return false;
-      const matchesYear = yearFilter === 'All' || student.year === yearFilter;
+      const studentYearNorm = (student.year || '').replace('B.Tech', 'B.E').replace('B.Des', 'B.E');
+      const matchesYear = yearFilter === 'All' || student.year === yearFilter || studentYearNorm === yearFilter;
       const matchesDept = matchesBranch(student.department, departmentFilter);
       const matchesQuery =
         !q ||

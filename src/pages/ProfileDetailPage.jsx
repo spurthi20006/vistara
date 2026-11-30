@@ -7,10 +7,14 @@ import './ProfileDetailPage.css';
 
 export function ProfileDetailPage({ kind }) {
   const { id } = useParams();
-  const { alumni, students, currentUser } = useAppData();
+  const { alumni, students, currentUser, alumniPosts } = useAppData();
 
   const records = kind === 'alumni' ? alumni : students;
   const person = records.find((item) => item.id === id);
+
+  const authorPosts = (alumniPosts || []).filter(
+    (p) => p.authorId === id || (person && p.author === person.name)
+  );
 
   if (!person) {
     return (
@@ -147,6 +151,107 @@ export function ProfileDetailPage({ kind }) {
                     Open Team Builder with {person.name.split(' ')[0]} →
                   </Link>
                 </div>
+              </div>
+            </section>
+          )}
+
+          {/* Student Verified Certificates + URL Links */}
+          {kind === 'student' && person.certificates && person.certificates.length > 0 && (
+            <section aria-labelledby="certificates-heading">
+              <h2 id="certificates-heading" className="section-subheading">
+                Certificates &amp; Verified Credentials ({person.certificates.length})
+              </h2>
+              <div className="profile-cert-grid">
+                {person.certificates.map((cert) => (
+                  <div key={cert.id} className="profile-cert-card">
+                    <div className="profile-cert-header">
+                      <div className="profile-cert-badge" aria-hidden="true">🏅</div>
+                      <div>
+                        <h3 className="profile-cert-title">{cert.title}</h3>
+                        <p className="profile-cert-issuer">
+                          {cert.issuer} {cert.issueDate && `· ${cert.issueDate}`}
+                        </p>
+                      </div>
+                    </div>
+                    {cert.url && (
+                      <div className="profile-cert-link-box">
+                        <a
+                          href={cert.url}
+                          target="_blank"
+                          rel="noopener noreferrer"
+                          className="profile-cert-link"
+                        >
+                          Verify Credential ↗
+                        </a>
+                        <CopyButton text={cert.url} label="Copy Credential URL" />
+                      </div>
+                    )}
+                  </div>
+                ))}
+              </div>
+            </section>
+          )}
+
+          {/* Student Experience & Internships */}
+          {kind === 'student' && person.experiences && person.experiences.length > 0 && (
+            <section aria-labelledby="experience-heading">
+              <h2 id="experience-heading" className="section-subheading">
+                Experience &amp; Internships ({person.experiences.length})
+              </h2>
+              <div className="profile-exp-timeline">
+                {person.experiences.map((exp) => (
+                  <div key={exp.id} className="profile-exp-card">
+                    <div className="profile-exp-header">
+                      <div>
+                        <h3 className="profile-exp-role">{exp.role}</h3>
+                        <p className="profile-exp-company">
+                          <strong>{exp.company}</strong>
+                        </p>
+                      </div>
+                      <span className="tag profile-exp-duration">{exp.duration}</span>
+                    </div>
+                    {exp.description && (
+                      <p className="profile-exp-desc">{exp.description}</p>
+                    )}
+                  </div>
+                ))}
+              </div>
+            </section>
+          )}
+
+          {/* Alumni Published Posts */}
+          {kind === 'alumni' && authorPosts.length > 0 && (
+            <section aria-labelledby="alumni-posts-heading">
+              <h2 id="alumni-posts-heading" className="section-subheading">
+                Published Announcements &amp; Guidance ({authorPosts.length})
+              </h2>
+              <div className="profile-author-posts-grid">
+                {authorPosts.map((post) => (
+                  <div key={post.id} className="profile-post-card">
+                    <div className="post-header-line">
+                      <span className="tag">{post.category}</span>
+                      <time className="card-muted">{post.createdAt}</time>
+                    </div>
+                    <h3 className="profile-post-title">{post.title}</h3>
+                    <p className="profile-post-content">{post.content}</p>
+                    {post.schedule && (
+                      <div className="profile-post-schedule">🗓️ {post.schedule}</div>
+                    )}
+                    <div className="profile-post-footer">
+                      <span>❤️ {post.likesCount || 0} Likes</span>
+                      {post.linkUrl && (
+                        <a
+                          href={post.linkUrl}
+                          target="_blank"
+                          rel="noopener noreferrer"
+                          className="btn btn-outline btn-sm"
+                        >
+                          Resource ↗
+                        </a>
+                      )}
+                    </div>
+                  </div>
+                ))}
               </div>
             </section>
           )}

@@ -3,6 +3,7 @@ import { Link } from 'react-router-dom';
 import { PageMeta } from '../components/PageMeta';
 import { CopyButton } from '../components/CopyButton';
 import { useAppData } from '../context/AppDataContext';
+import { useToast } from '../hooks/useToast';
 import { UNIVERSITY_CONTACT } from '../data/mockData';
 import './HomePage.css';
 
@@ -14,17 +15,32 @@ export function HomePage() {
     projects,
     questions,
     communityUpdates,
+    alumniPosts,
+    addAlumniPost,
+    likeAlumniPost,
     likeCommunityUpdate,
     upvoteQuestion,
     currentUser,
   } = useAppData();
+  const { showToast } = useToast();
 
   const [activeTab, setActiveTab] = useState('all');
   const [searchQuery, setSearchQuery] = useState('');
   const [likedUpdates, setLikedUpdates] = useState(new Set());
+  const [likedAlumniPosts, setLikedAlumniPosts] = useState(new Set());
   const [upvotedQuestions, setUpvotedQuestions] = useState(new Set());
 
-  // Aggregate and normalize all feed items from projects, community updates, and Q&A questions
+  // Alumni Post Modal State
+  const [isPostModalOpen, setIsPostModalOpen] = useState(false);
+  const [postForm, setPostForm] = useState({
+    title: '',
+    category: 'Mentorship',
+    content: '',
+    linkUrl: '',
+    schedule: '',
+  });
+
+  // Aggregate and normalize all feed items from projects, community updates, alumni posts, and Q&A questions
   const allFeedItems = useMemo(() => {
     const projectItems = (projects || []).map((proj) => ({
       id: `feed-proj-${proj.id}`,
@@ -62,6 +78,25 @@ export function HomePage() {
       targetUrl: '/communities',
     }));
 
+    const alumniItems = (alumniPosts || []).map((apost) => ({
+      id: `feed-alumni-${apost.id}`,
+      originalId: apost.id,
+      feedType: 'alumni',
+      badgeLabel: 'Alumni Post',
+      author: apost.author,
+      authorRole: apost.authorRole,
+      title: apost.title,
+      summary: apost.content,
+      date: apost.createdAt || '2026-11-28',
+      primaryTag: apost.category || 'Mentorship',
+      tags: ['Alumni', apost.category || 'Mentorship'],
+      linkUrl: apost.linkUrl,
+      schedule: apost.schedule,
+      likesCount: apost.likesCount || 0,
+      commentsCount: apost.commentsCount || 0,
+      targetUrl: `/alumni/${apost.authorId}`,
+    }));
+
     const questionItems = (questions || []).map((q) => ({
       id: `feed-q-${q.id}`,
       originalId: q.id,
@@ -80,16 +115,18 @@ export function HomePage() {
     }));
 
     // Interleave and sort chronologically by date descending
-    return [...projectItems, ...communityItems, ...questionItems].sort((a, b) =>
+    return [...projectItems, ...communityItems, ...alumniItems, ...questionItems].sort((a, b) =>
       b.date.localeCompare(a.date)
     );
-  }, [projects, communityUpdates, questions]);
+  }, [projects, communityUpdates, alumniPosts, questions]);
 
   // Filtered by active tab and search query
   const filteredFeed = useMemo(() => {
     let items = allFeedItems;
 
-    if (activeTab === 'projects') {
+    if (activeTab === 'alumni') {
+      items = items.filter((item) => item.feedType === 'alumni');
+    } else if (activeTab === 'projects') {
       items = items.filter((item) => item.feedType === 'project');
     } else if (activeTab === 'communities') {
       items = items.filter((item) => item.feedType === 'community');
@@ -116,10 +153,51 @@ export function HomePage() {
     setLikedUpdates((prev) => new Set(prev).add(updateId));
   };
 
+  const handleLikeAlumniPost = (postId) => {
+    if (likedAlumniPosts.has(postId)) return;
+    likeAlumniPost(postId);
+    setLikedAlumniPosts((prev) => new Set(prev).add(postId));
+  };
+
   const handleUpvoteQuestion = (questionId) => {
     if (upvotedQuestions.has(questionId)) return;
     upvoteQuestion(questionId);
     setUpvotedQuestions((prev) => new Set(prev).add(questionId));
+  };
+
+  const handlePublishPost = (e) => {
+    e.preventDefault();
+    if (!postForm.title.trim() || !postForm.content.trim()) {
+      showToast({
+        type: 'error',
+        title: 'Incomplete Post',
+        message: 'Please provide both a title and message content.',
+      });
+      return;
+    }
+
+    addAlumniPost({
+      title: postForm.title,
+      category: postForm.category,
+      content: postForm.content,
+      linkUrl: postForm.linkUrl,
+      schedule: postForm.schedule,
+    });
+
+    showToast({
+      type: 'success',
+      title: 'Post Published!',
+      message: 'Your announcement is now live on the Campus Feed.',
+    });
+
+    setPostForm({
+      title: '',
+      category: 'Mentorship',
+      content: '',
+      linkUrl: '',
+      schedule: '',
+    });
+    setIsPostModalOpen(false);
   };
 
   return (
@@ -168,10 +246,24 @@ export function HomePage() {
                 Campus Feed &amp; What's New
               </h2>
               <p className="page-subtitle">
-                Explore recently published student projects, updates from campus guilds, and active
+                Explore recently published student projects, updates from campus communities, and active
                 discussions.
               </p>
             </div>
+
+            {/* Alumni "+ Post" Action (Students only view posts) */}
+            {currentUser?.role === 'alumni' && (
+              <div className="feed-actions-group">
+                <button
+                  type="button"
+                  className="btn btn-primary btn-sm btn-alumni-post"
+                  onClick={() => setIsPostModalOpen(true)}
+                  aria-label="Create alumni broadcast post"
+                >
+                  + Post
+                </button>
+              </div>
+            )}
           </div>
 
           {/* Feed Filter Bar: Tabs & Search */}
@@ -185,6 +277,18 @@ export function HomePage() {
                 onClick={() => setActiveTab('all')}
               >
                 All Feed <span className="tab-badge">{allFeedItems.length}</span>
+              </button>
+              <button
+                type="button"
+                role="tab"
+                aria-selected={activeTab === 'alumni'}
+                className={`feed-tab-btn ${activeTab === 'alumni' ? 'active' : ''}`}
+                onClick={() => setActiveTab('alumni')}
+              >
+                🎓 Alumni Posts{' '}
+                <span className="tab-badge">
+                  {allFeedItems.filter((i) => i.feedType === 'alumni').length}
+                </span>
               </button>
               <button
                 type="button"
@@ -269,6 +373,7 @@ export function HomePage() {
                         {item.feedType === 'project' && '🚀'}
                         {item.feedType === 'community' && '📢'}
                         {item.feedType === 'post' && '💬'}
+                        {item.feedType === 'alumni' && '🎓'}
                       </div>
                       <div>
                         <div className="feed-author-name">{item.author}</div>
@@ -313,6 +418,14 @@ export function HomePage() {
                         <span>{item.schedule}</span>
                       </div>
                     )}
+
+                    {/* Alumni Schedule / Session Info */}
+                    {item.feedType === 'alumni' && item.schedule && (
+                      <div className="feed-schedule-badge feed-schedule-alumni">
+                        <span aria-hidden="true">🗓️</span>
+                        <span>Session / Timing: {item.schedule}</span>
+                      </div>
+                    )}
                   </div>
 
                   {/* Card Footer: Tags & Actions */}
@@ -351,7 +464,7 @@ export function HomePage() {
                             👍 {item.likesCount}
                           </button>
                           <Link to="/communities" className="btn btn-outline btn-sm">
-                            Join Guild →
+                            Join →
                           </Link>
                         </>
                       )}
@@ -372,6 +485,34 @@ export function HomePage() {
                             {item.answersCount > 0
                               ? `${item.answersCount} Answers →`
                               : 'Answer Post →'}
+                          </Link>
+                        </>
+                      )}
+
+                      {item.feedType === 'alumni' && (
+                        <>
+                          <button
+                            type="button"
+                            className={`btn btn-sm ${
+                              likedAlumniPosts.has(item.originalId) ? 'btn-primary' : 'btn-outline'
+                            }`}
+                            onClick={() => handleLikeAlumniPost(item.originalId)}
+                            aria-label={`Like post. Currently ${item.likesCount} likes.`}
+                          >
+                            ❤️ {item.likesCount}
+                          </button>
+                          {item.linkUrl && (
+                            <a
+                              href={item.linkUrl}
+                              target="_blank"
+                              rel="noopener noreferrer"
+                              className="btn btn-outline btn-sm"
+                            >
+                              Resource ↗
+                            </a>
+                          )}
+                          <Link to={item.targetUrl} className="btn btn-outline btn-sm">
+                            Alumni Profile →
                           </Link>
                         </>
                       )}
@@ -405,6 +546,120 @@ export function HomePage() {
           </div>
         </div>
       </section>
+      {/* Alumni Broadcast Post Modal */}
+      {isPostModalOpen && (
+        <div
+          className="modal-backdrop"
+          role="dialog"
+          aria-modal="true"
+          aria-labelledby="modal-alumni-title"
+        >
+          <div className="modal-content card">
+            <div className="modal-header">
+              <h3 id="modal-alumni-title">Publish Alumni Announcement / Post</h3>
+              <button
+                type="button"
+                className="modal-close-btn"
+                onClick={() => setIsPostModalOpen(false)}
+                aria-label="Close modal"
+              >
+                &times;
+              </button>
+            </div>
+            <form onSubmit={handlePublishPost} className="modal-form">
+              <div className="form-group">
+                <label htmlFor="alumni-post-title" className="form-label">
+                  Post Title *
+                </label>
+                <input
+                  id="alumni-post-title"
+                  type="text"
+                  className="form-input"
+                  required
+                  placeholder="e.g. System Design AMA or Intern Referrals"
+                  value={postForm.title}
+                  onChange={(e) => setPostForm({ ...postForm, title: e.target.value })}
+                />
+              </div>
+
+              <div className="modal-form-row">
+                <div className="form-group">
+                  <label htmlFor="alumni-post-cat" className="form-label">
+                    Category
+                  </label>
+                  <select
+                    id="alumni-post-cat"
+                    className="form-select"
+                    value={postForm.category}
+                    onChange={(e) => setPostForm({ ...postForm, category: e.target.value })}
+                  >
+                    <option value="Mentorship">Mentorship</option>
+                    <option value="Hiring & Referrals">Hiring &amp; Referrals</option>
+                    <option value="Industry Insights">Industry Insights</option>
+                    <option value="Research & Careers">Research &amp; Careers</option>
+                    <option value="General Advice">General Advice</option>
+                  </select>
+                </div>
+                <div className="form-group">
+                  <label htmlFor="alumni-post-time" className="form-label">
+                    Session / Date (Optional)
+                  </label>
+                  <input
+                    id="alumni-post-time"
+                    type="text"
+                    className="form-input"
+                    placeholder="e.g. Saturday · 6:00 PM"
+                    value={postForm.schedule}
+                    onChange={(e) => setPostForm({ ...postForm, schedule: e.target.value })}
+                  />
+                </div>
+              </div>
+
+              <div className="form-group">
+                <label htmlFor="alumni-post-link" className="form-label">
+                  External URL / Resource Link (Optional)
+                </label>
+                <input
+                  id="alumni-post-link"
+                  type="url"
+                  className="form-input"
+                  placeholder="https://..."
+                  value={postForm.linkUrl}
+                  onChange={(e) => setPostForm({ ...postForm, linkUrl: e.target.value })}
+                />
+              </div>
+
+              <div className="form-group">
+                <label htmlFor="alumni-post-content" className="form-label">
+                  Post Message Content *
+                </label>
+                <textarea
+                  id="alumni-post-content"
+                  className="form-textarea"
+                  rows={4}
+                  required
+                  placeholder="Share details, open roles, advice, or agenda for students..."
+                  value={postForm.content}
+                  onChange={(e) => setPostForm({ ...postForm, content: e.target.value })}
+                />
+              </div>
+
+              <div className="modal-actions">
+                <button
+                  type="button"
+                  className="btn btn-outline"
+                  onClick={() => setIsPostModalOpen(false)}
+                >
+                  Cancel
+                </button>
+                <button type="submit" className="btn btn-primary">
+                  Publish to Campus Feed
+                </button>
+              </div>
+            </form>
+          </div>
+        </div>
+      )}
     </div>
   );
 }

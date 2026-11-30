@@ -342,6 +342,38 @@ export const INITIAL_STUDENTS = [
     lookingForTeam: true,
     preferredTrack: 'Campus Sustainability',
     bio: 'Building real-time campus shuttle telemetry and organizing weekly peer code reviews for first-year students.',
+    certificates: [
+      {
+        id: 'cert-1',
+        title: 'AWS Certified Solutions Architect - Associate',
+        issuer: 'Amazon Web Services',
+        url: 'https://aws.amazon.com/verification/1IP22CS042-AWS',
+        issueDate: 'October 2026',
+      },
+      {
+        id: 'cert-2',
+        title: 'Meta Frontend Developer Professional Certificate',
+        issuer: 'Coursera / Meta',
+        url: 'https://coursera.org/verify/META-KABIR-2026',
+        issueDate: 'July 2026',
+      },
+    ],
+    experiences: [
+      {
+        id: 'exp-1',
+        role: 'Backend Engineering Intern',
+        company: 'Indraprastha Transit Labs',
+        duration: 'June 2026 - August 2026',
+        description: 'Engineered real-time GPS ingest service for 20+ campus electric shuttles using Node.js and Redis, cutting dispatch delay by 40%.',
+      },
+      {
+        id: 'exp-2',
+        role: 'Technical Lead & Open Source Mentor',
+        company: 'Campus Systems & Cloud Guild',
+        duration: 'August 2025 - Present',
+        description: 'Conduct weekly peer code reviews and mentor 40+ first-year students on containerization, WebSockets, and Git workflows.',
+      },
+    ],
     updatedAt: '2026-11-14',
   },
   {
@@ -358,6 +390,24 @@ export const INITIAL_STUDENTS = [
     lookingForTeam: true,
     preferredTrack: 'Accessible EdTech',
     bio: 'Maintaining the open campus lecture index and collaborating with alumni mentors on multilingual study assistants.',
+    certificates: [
+      {
+        id: 'cert-3',
+        title: 'DeepLearning.AI TensorFlow Developer Certificate',
+        issuer: 'DeepLearning.AI',
+        url: 'https://coursera.org/verify/TF-MEERA-2026',
+        issueDate: 'August 2026',
+      },
+    ],
+    experiences: [
+      {
+        id: 'exp-3',
+        role: 'Undergraduate AI Research Fellow',
+        company: 'Campus AI Research Collective',
+        duration: 'January 2026 - Present',
+        description: 'Benchmarked multilingual embedding models across regional language syllabus textbooks.',
+      },
+    ],
     updatedAt: '2026-11-09',
   },
   {
@@ -374,6 +424,24 @@ export const INITIAL_STUDENTS = [
     lookingForTeam: true,
     preferredTrack: 'Campus Sustainability',
     bio: 'Crafting accessible student portals and leading visual identity workshops for campus technical clubs.',
+    certificates: [
+      {
+        id: 'cert-4',
+        title: 'Google UX Design Professional Certificate',
+        issuer: 'Google',
+        url: 'https://coursera.org/verify/GOOGLE-UX-DEVANSH',
+        issueDate: 'May 2026',
+      },
+    ],
+    experiences: [
+      {
+        id: 'exp-4',
+        role: 'UI/UX Design Intern',
+        company: 'Campus Design Studio',
+        duration: 'March 2026 - Present',
+        description: 'Conducted accessibility audits and built Figma design tokens for campus portal redesigns.',
+      },
+    ],
     updatedAt: '2026-11-02',
   },
   {
@@ -390,6 +458,24 @@ export const INITIAL_STUDENTS = [
     lookingForTeam: false,
     preferredTrack: 'Smart Hardware',
     bio: 'Designing low-cost lab equipment monitors to cut idle power waste across engineering workshops.',
+    certificates: [
+      {
+        id: 'cert-5',
+        title: 'Embedded Systems & IoT Specialization',
+        issuer: 'UC Irvine / Coursera',
+        url: 'https://coursera.org/verify/IOT-ZOYA-2026',
+        issueDate: 'September 2026',
+      },
+    ],
+    experiences: [
+      {
+        id: 'exp-5',
+        role: 'Hardware Prototyping Lead',
+        company: 'Robotics & Embedded Lab',
+        duration: 'August 2025 - Present',
+        description: 'Designed two-layer PCB breakouts for power monitoring benches and deployed MQTT brokers on campus servers.',
+      },
+    ],
     updatedAt: '2026-11-16',
   },
   {
@@ -684,6 +770,51 @@ export const INITIAL_COMMUNITY_UPDATES = [
     createdAt: '2026-11-20',
     likesCount: 14,
     commentsCount: 4,
+  },
+];
+
+export const INITIAL_ALUMNI_POSTS = [
+  {
+    id: 'apost-1',
+    authorId: 'alm-aarav-mehta',
+    author: 'Aarav Mehta',
+    authorRole: 'Senior Backend Engineer at Razorpay',
+    title: 'System Design AMA: Scaling Database Reads & Caching Strategies',
+    content: 'Holding an open virtual AMA this Saturday at 6:00 PM for pre-final and final year students preparing for backend engineering interviews. We will walk through real-world idempotency keys, Redis caching tiers, and p99 latency tuning.',
+    category: 'Mentorship',
+    linkUrl: 'https://meet.google.com/uc-system-design-ama',
+    schedule: 'Saturday · 6:00 PM',
+    createdAt: '2026-11-29',
+    likesCount: 28,
+    commentsCount: 9,
+  },
+  {
+    id: 'apost-2',
+    authorId: 'alm-priya-nair',
+    author: 'Priya Nair',
+    authorRole: 'Staff Hardware Architect at Qualcomm India',
+    title: 'VLSI & FPGA Prototyping Workshop: Call for Undergraduate Researchers',
+    content: 'The campus Robotics & Embedded Lab is launching a 6-week FPGA prototyping sprint for edge AI silicon. Any 2nd or 3rd year ECE/EEE students interested in RISC-V verification can join our introductory briefing this Friday.',
+    category: 'Research & Careers',
+    linkUrl: '',
+    schedule: 'Friday · 5:00 PM',
+    createdAt: '2026-11-27',
+    likesCount: 24,
+    commentsCount: 6,
+  },
+  {
+    id: 'apost-3',
+    authorId: 'alm-rohan-kulkarni',
+    author: 'Rohan Kulkarni',
+    authorRole: 'Lead Product Designer at Atlassian',
+    title: 'Portfolio Reviews: What Design Leads Look for in Junior Portfolios',
+    content: 'Quick tip for students applying for design roles: Skip lengthy case studies with generic personas. Focus on showing 2 high-craft projects with interactive Figma prototypes, real design system components, and WCAG contrast audit results.',
+    category: 'Industry Insights',
+    linkUrl: 'https://rohankulkarni.design/portfolio-checklist',
+    schedule: '',
+    createdAt: '2026-11-25',
+    likesCount: 31,
+    commentsCount: 12,
   },
 ];
 
