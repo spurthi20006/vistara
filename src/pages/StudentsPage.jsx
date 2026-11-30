@@ -7,9 +7,18 @@ import { useAppData } from '../context/AppDataContext';
 import { useToast } from '../hooks/useToast';
 import { CAMPUS_BRANCHES, TOTAL_CAMPUS_BRANCHES, matchesBranch } from '../data/mockData';
 import './DirectoryPages.css';
+import './ProfileDetailPage.css';
 
 export function StudentsPage() {
-  const { students, currentUser, peers, sendPeerRequest, acceptConnectionRequest, removePeer } = useAppData();
+  const {
+    students,
+    currentUser,
+    peers,
+    sendPeerRequest,
+    acceptConnectionRequest,
+    removePeer,
+    addStudent,
+  } = useAppData();
   const { showToast } = useToast();
   const navigate = useNavigate();
   const [yearFilter, setYearFilter] = useState('All');
@@ -17,6 +26,54 @@ export function StudentsPage() {
   const [searchTerm, setSearchTerm] = useState('');
   const [isLoading, setIsLoading] = useState(true);
   const [pendingRemove, setPendingRemove] = useState(null);
+
+  // Add Student Profile Modal State
+  const [isAddStudentOpen, setIsAddStudentOpen] = useState(false);
+  const [newStudentForm, setNewStudentForm] = useState({
+    name: '',
+    department: 'Computer Science & Engineering',
+    year: '1st Year B.E',
+    usn: '',
+    skillsText: 'java, spring boot, redis',
+    bio: '',
+  });
+
+  const handleCreateStudent = (e) => {
+    e.preventDefault();
+    if (!newStudentForm.name.trim()) {
+      showToast({ type: 'error', title: 'Missing Name', message: 'Please enter student full name.' });
+      return;
+    }
+    const skills = newStudentForm.skillsText
+      .split(',')
+      .map((s) => s.trim())
+      .filter(Boolean);
+
+    const created = addStudent({
+      name: newStudentForm.name.trim(),
+      department: newStudentForm.department,
+      year: newStudentForm.year,
+      usn: newStudentForm.usn.trim(),
+      skills: skills.length > 0 ? skills : ['java', 'spring boot', 'redis'],
+      bio: newStudentForm.bio.trim() || 'Engineering student active in campus technical societies.',
+    });
+
+    showToast({
+      type: 'success',
+      title: 'Student Profile Added!',
+      message: `${created.name} is now listed in the student directory.`,
+    });
+
+    setNewStudentForm({
+      name: '',
+      department: 'Computer Science & Engineering',
+      year: '1st Year B.E',
+      usn: '',
+      skillsText: 'java, spring boot, redis',
+      bio: '',
+    });
+    setIsAddStudentOpen(false);
+  };
 
   useEffect(() => {
     const timer = window.setTimeout(() => setIsLoading(false), 380);
@@ -109,12 +166,22 @@ export function StudentsPage() {
         description="Meet active University Connect students collaborating across software engineering, AI research, embedded hardware, and product design."
       />
       <div className="container">
-        <div className="page-header">
-          <h1 className="page-title">Student Profiles</h1>
-          <p className="page-subtitle">
-            Find teammates for hackathons, capstone projects, and peer study groups across campus
-            departments.
-          </p>
+        <div className="page-header-row">
+          <div className="page-header">
+            <h1 className="page-title">Student Profiles</h1>
+            <p className="page-subtitle">
+              Find teammates for hackathons, capstone projects, and peer study groups across campus
+              departments.
+            </p>
+          </div>
+          <button
+            type="button"
+            className="btn btn-primary btn-sm btn-add-profile"
+            onClick={() => setIsAddStudentOpen(true)}
+            aria-label="Add new student profile"
+          >
+            + Add Student Profile
+          </button>
         </div>
 
         <div className="filter-bar">
@@ -218,10 +285,10 @@ export function StudentsPage() {
                     </div>
                   </div>
                   <p className="card-muted">{student.bio}</p>
-                  <div className="tag-list">
+                  <div className="tag-list skill-pills-display">
                     {student.skills.map((skill) => (
-                      <span key={skill} className="tag">
-                        {skill}
+                      <span key={skill} className="skill-dark-pill">
+                        <span className="skill-pill-text">{skill}</span>
                       </span>
                     ))}
                   </div>
@@ -316,6 +383,149 @@ export function StudentsPage() {
         onConfirm={handleConfirmRemove}
         onCancel={() => setPendingRemove(null)}
       />
+
+      {/* Add Student Profile Modal */}
+      {isAddStudentOpen && (
+        <div
+          className="modal-backdrop"
+          role="dialog"
+          aria-modal="true"
+          aria-labelledby="modal-add-student-title"
+        >
+          <div className="modal-content card">
+            <div className="modal-header">
+              <h3 id="modal-add-student-title">Add Student Profile</h3>
+              <button
+                type="button"
+                className="modal-close-btn"
+                onClick={() => setIsAddStudentOpen(false)}
+                aria-label="Close modal"
+              >
+                &times;
+              </button>
+            </div>
+            <form onSubmit={handleCreateStudent} className="modal-form">
+              <div className="form-group">
+                <label htmlFor="new-student-name" className="form-label">
+                  Full Name *
+                </label>
+                <input
+                  id="new-student-name"
+                  type="text"
+                  className="form-input"
+                  required
+                  placeholder="e.g. Tanvi Deshmukh"
+                  value={newStudentForm.name}
+                  onChange={(e) =>
+                    setNewStudentForm({ ...newStudentForm, name: e.target.value })
+                  }
+                />
+              </div>
+
+              <div className="modal-form-row">
+                <div className="form-group">
+                  <label htmlFor="new-student-usn" className="form-label">
+                    USN
+                  </label>
+                  <input
+                    id="new-student-usn"
+                    type="text"
+                    className="form-input"
+                    placeholder="e.g. 1IP25CS088"
+                    value={newStudentForm.usn}
+                    onChange={(e) =>
+                      setNewStudentForm({ ...newStudentForm, usn: e.target.value })
+                    }
+                  />
+                </div>
+                <div className="form-group">
+                  <label htmlFor="new-student-year" className="form-label">
+                    Academic Year
+                  </label>
+                  <select
+                    id="new-student-year"
+                    className="form-select"
+                    value={newStudentForm.year}
+                    onChange={(e) =>
+                      setNewStudentForm({ ...newStudentForm, year: e.target.value })
+                    }
+                  >
+                    <option value="1st Year B.E">1st Year B.E</option>
+                    <option value="2nd Year B.E">2nd Year B.E</option>
+                    <option value="3rd Year B.E">3rd Year B.E</option>
+                    <option value="4th Year B.E">4th Year B.E</option>
+                  </select>
+                </div>
+              </div>
+
+              <div className="form-group">
+                <label htmlFor="new-student-dept" className="form-label">
+                  Branch / Department ({TOTAL_CAMPUS_BRANCHES} Branches)
+                </label>
+                <select
+                  id="new-student-dept"
+                  className="form-select"
+                  value={newStudentForm.department}
+                  onChange={(e) =>
+                    setNewStudentForm({ ...newStudentForm, department: e.target.value })
+                  }
+                >
+                  {CAMPUS_BRANCHES.map((b) => (
+                    <option key={b.code} value={b.name}>
+                      {b.label}
+                    </option>
+                  ))}
+                </select>
+              </div>
+
+              <div className="form-group">
+                <label htmlFor="new-student-skills" className="form-label">
+                  Skills (comma-separated)
+                </label>
+                <input
+                  id="new-student-skills"
+                  type="text"
+                  className="form-input"
+                  placeholder="e.g. java, spring boot, redis, react"
+                  value={newStudentForm.skillsText}
+                  onChange={(e) =>
+                    setNewStudentForm({ ...newStudentForm, skillsText: e.target.value })
+                  }
+                />
+              </div>
+
+              <div className="form-group">
+                <label htmlFor="new-student-bio" className="form-label">
+                  Short Bio
+                </label>
+                <textarea
+                  id="new-student-bio"
+                  className="form-textarea"
+                  rows={3}
+                  placeholder="Tell campus members about your current interests or projects..."
+                  value={newStudentForm.bio}
+                  onChange={(e) =>
+                    setNewStudentForm({ ...newStudentForm, bio: e.target.value })
+                  }
+                />
+              </div>
+
+              <div className="modal-actions">
+                <button
+                  type="button"
+                  className="btn btn-outline"
+                  onClick={() => setIsAddStudentOpen(false)}
+                >
+                  Cancel
+                </button>
+                <button type="submit" className="btn btn-primary">
+                  Create Student Profile
+                </button>
+              </div>
+            </form>
+          </div>
+        </div>
+      )}
     </section>
   );
 }

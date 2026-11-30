@@ -8,6 +8,15 @@ import { formatLastUpdated } from '../utils/dateFormat';
 import { CAMPUS_BRANCHES, TOTAL_CAMPUS_BRANCHES } from '../data/mockData';
 import './ProfileDetailPage.css';
 
+const AVATAR_PRESETS = [
+  'https://images.unsplash.com/photo-1534528741775-53994a69daeb?auto=format&fit=crop&w=256&h=256&q=80',
+  'https://images.unsplash.com/photo-1507003211169-0a1dd7228f2d?auto=format&fit=crop&w=256&h=256&q=80',
+  'https://images.unsplash.com/photo-1494790108377-be9c29b29330?auto=format&fit=crop&w=256&h=256&q=80',
+  'https://images.unsplash.com/photo-1500648767791-00dcc994a43e?auto=format&fit=crop&w=256&h=256&q=80',
+  'https://images.unsplash.com/photo-1517841905240-472988babdf9?auto=format&fit=crop&w=256&h=256&q=80',
+  'https://images.unsplash.com/photo-1539571696357-5a69c17a67c6?auto=format&fit=crop&w=256&h=256&q=80',
+];
+
 export function MyProfilePage() {
   const { currentUser, updateCurrentUserProfile, alumniPosts, addAlumniPost } = useAppData();
   const { showToast } = useToast();
@@ -17,6 +26,9 @@ export function MyProfilePage() {
   const [formState, setFormState] = useState(() => ({
     name: currentUser?.name || '',
     email: currentUser?.email || '',
+    avatar:
+      currentUser?.avatar ||
+      (isAlumni ? AVATAR_PRESETS[1] : AVATAR_PRESETS[0]),
     jobRole: currentUser?.jobRole || (isAlumni ? 'Senior Backend Engineer' : ''),
     company: currentUser?.company || (isAlumni ? 'Razorpay' : ''),
     usn:
@@ -34,6 +46,18 @@ export function MyProfilePage() {
   }));
   const [errors, setErrors] = useState({});
   const [savedSuccess, setSavedSuccess] = useState(false);
+  const [showAvatarPicker, setShowAvatarPicker] = useState(false);
+
+  // Interactive Skills list state (matches user screenshot pill layout)
+  const [skillsList, setSkillsList] = useState(() => {
+    if (Array.isArray(currentUser?.skills) && currentUser.skills.length > 0) {
+      return currentUser.skills;
+    }
+    return isAlumni
+      ? ['java', 'spring boot', 'redis', 'system design']
+      : ['java', 'spring boot', 'redis', 'react', 'node.js'];
+  });
+  const [skillInput, setSkillInput] = useState('');
 
   // Student: Certificates & Experience state
   const [certificates, setCertificates] = useState(() => {
@@ -58,7 +82,7 @@ export function MyProfilePage() {
     description: '',
   });
 
-  // Alumni: + Post state
+  // Alumni: + Post state with media attachments (photo, video, file)
   const [isAlumniPostOpen, setIsAlumniPostOpen] = useState(false);
   const [alumniPostForm, setAlumniPostForm] = useState({
     title: '',
@@ -66,6 +90,9 @@ export function MyProfilePage() {
     content: '',
     linkUrl: '',
     schedule: '',
+    photoUrl: '',
+    videoUrl: '',
+    fileAttachment: null,
   });
 
   const myAlumniPosts = (alumniPosts || []).filter(
@@ -232,6 +259,94 @@ export function MyProfilePage() {
     });
   };
 
+  const handleAddSkill = (skill) => {
+    const trimmed = (skill || '').trim();
+    if (!trimmed) return;
+    if (skillsList.some((s) => s.toLowerCase() === trimmed.toLowerCase())) {
+      showToast({ type: 'info', title: 'Skill already added', message: `"${trimmed}" is already added.` });
+      return;
+    }
+    const updated = [...skillsList, trimmed];
+    setSkillsList(updated);
+    setFormState((prev) => ({ ...prev, skillsText: updated.join(', ') }));
+  };
+
+  const handleRemoveSkill = (skillToRemove) => {
+    const updated = skillsList.filter((s) => s.toLowerCase() !== skillToRemove.toLowerCase());
+    setSkillsList(updated);
+    setFormState((prev) => ({ ...prev, skillsText: updated.join(', ') }));
+  };
+
+  const handleSkillKeyDown = (e) => {
+    if (e.key === 'Enter' || e.key === ',') {
+      e.preventDefault();
+      if (skillInput.trim()) {
+        handleAddSkill(skillInput.trim());
+        setSkillInput('');
+      }
+    }
+  };
+
+  const handleAvatarFileUpload = (e) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+    if (file.size > 5 * 1024 * 1024) {
+      showToast({ type: 'error', title: 'File too large', message: 'Profile photo must be under 5MB.' });
+      return;
+    }
+    const reader = new FileReader();
+    reader.onload = (event) => {
+      const dataUrl = event.target?.result;
+      if (dataUrl) {
+        setFormState((prev) => ({ ...prev, avatar: dataUrl }));
+        updateCurrentUserProfile({ avatar: dataUrl });
+        showToast({ type: 'success', title: 'Profile photo updated', message: 'Your new photo has been set.' });
+      }
+    };
+    reader.readAsDataURL(file);
+  };
+
+  const handlePostPhotoUpload = (e) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+    const reader = new FileReader();
+    reader.onload = (ev) => {
+      setAlumniPostForm((prev) => ({ ...prev, photoUrl: ev.target?.result }));
+    };
+    reader.readAsDataURL(file);
+  };
+
+  const handlePostVideoUpload = (e) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+    const reader = new FileReader();
+    reader.onload = (ev) => {
+      setAlumniPostForm((prev) => ({ ...prev, videoUrl: ev.target?.result }));
+    };
+    reader.readAsDataURL(file);
+  };
+
+  const handlePostFileUpload = (e) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+    const sizeStr =
+      file.size > 1024 * 1024
+        ? `${(file.size / (1024 * 1024)).toFixed(1)} MB`
+        : `${Math.round(file.size / 1024)} KB`;
+    const reader = new FileReader();
+    reader.onload = (ev) => {
+      setAlumniPostForm((prev) => ({
+        ...prev,
+        fileAttachment: {
+          name: file.name,
+          size: sizeStr,
+          url: ev.target?.result,
+        },
+      }));
+    };
+    reader.readAsDataURL(file);
+  };
+
   const handlePublishAlumniPost = (e) => {
     e.preventDefault();
     if (!alumniPostForm.title.trim() || !alumniPostForm.content.trim()) {
@@ -248,6 +363,9 @@ export function MyProfilePage() {
       content: alumniPostForm.content,
       linkUrl: alumniPostForm.linkUrl,
       schedule: alumniPostForm.schedule,
+      photoUrl: alumniPostForm.photoUrl,
+      videoUrl: alumniPostForm.videoUrl,
+      fileAttachment: alumniPostForm.fileAttachment,
     });
     showToast({
       type: 'success',
@@ -260,6 +378,9 @@ export function MyProfilePage() {
       content: '',
       linkUrl: '',
       schedule: '',
+      photoUrl: '',
+      videoUrl: '',
+      fileAttachment: null,
     });
     setIsAlumniPostOpen(false);
   };
@@ -286,16 +407,14 @@ export function MyProfilePage() {
     updateCurrentUserProfile({
       name: formState.name.trim() || currentUser.name,
       email: formState.email.trim() || currentUser.email,
+      avatar: formState.avatar,
       jobRole: formState.jobRole.trim(),
       company: formState.company.trim(),
       usn: formState.usn.trim().toUpperCase(),
       department: formState.department.trim(),
       githubUrl: formState.githubUrl.trim(),
       portfolioUrl: formState.portfolioUrl.trim(),
-      skills: formState.skillsText
-        .split(',')
-        .map((s) => s.trim())
-        .filter(Boolean),
+      skills: skillsList.length > 0 ? skillsList : formState.skillsText.split(',').map((s) => s.trim()).filter(Boolean),
       bio: formState.bio.trim(),
       certificates,
       experiences,
@@ -379,6 +498,78 @@ export function MyProfilePage() {
                   </ul>
                 </div>
               )}
+
+              {/* Profile Photo / Avatar Section for both Students and Alumni */}
+              <div className="profile-photo-editor-card">
+                <div className="profile-photo-preview-wrap">
+                  <img
+                    src={formState.avatar}
+                    alt={`${formState.name || 'User'} profile portrait`}
+                    className="profile-photo-avatar-lg"
+                    onError={(e) => {
+                      e.currentTarget.src =
+                        'https://images.unsplash.com/photo-1534528741775-53994a69daeb?auto=format&fit=crop&w=256&h=256&q=80';
+                    }}
+                  />
+                  <div className="profile-photo-meta">
+                    <h3 className="profile-photo-title">Profile Picture</h3>
+                    <p className="card-muted">
+                      Add or change your profile picture. Supported formats: JPG, PNG, WebP (max 5MB).
+                    </p>
+                    <div className="profile-photo-actions">
+                      <label className="btn btn-primary btn-sm profile-upload-btn">
+                        <span>📷 Upload Photo</span>
+                        <input
+                          type="file"
+                          accept="image/*"
+                          className="sr-only"
+                          onChange={handleAvatarFileUpload}
+                        />
+                      </label>
+                      <button
+                        type="button"
+                        className="btn btn-outline btn-sm"
+                        onClick={() => setShowAvatarPicker(!showAvatarPicker)}
+                      >
+                        {showAvatarPicker ? 'Hide Presets' : 'Choose Preset Avatar'}
+                      </button>
+                      <button
+                        type="button"
+                        className="btn btn-outline btn-sm"
+                        onClick={() =>
+                          setFormState((prev) => ({
+                            ...prev,
+                            avatar: isAlumni ? AVATAR_PRESETS[1] : AVATAR_PRESETS[0],
+                          }))
+                        }
+                      >
+                        Reset Default
+                      </button>
+                    </div>
+                  </div>
+                </div>
+
+                {showAvatarPicker && (
+                  <div className="avatar-presets-grid">
+                    <p className="avatar-presets-label">Click an avatar preset to apply:</p>
+                    <div className="avatar-presets-list">
+                      {AVATAR_PRESETS.map((preset, idx) => (
+                        <button
+                          key={idx}
+                          type="button"
+                          className={`avatar-preset-btn ${
+                            formState.avatar === preset ? 'selected' : ''
+                          }`}
+                          onClick={() => setFormState({ ...formState, avatar: preset })}
+                          aria-label={`Select avatar preset ${idx + 1}`}
+                        >
+                          <img src={preset} alt="" width="48" height="48" />
+                        </button>
+                      ))}
+                    </div>
+                  </div>
+                )}
+              </div>
 
               {isAlumni && (
                 <div className="two-col-grid">
@@ -565,17 +756,79 @@ export function MyProfilePage() {
                 </div>
               </div>
 
-              <div className="form-field">
-                <label htmlFor="prof-skills" className="form-label">
-                  Skills (comma-separated) {isAlumni && <span className="field-optional">(Optional)</span>}
+              {/* Interactive Skills Pill Chips matching the user requirement */}
+              <div className="form-field skills-pill-container" id="profile-skills-section">
+                <label htmlFor="prof-skill-input" className="form-label">
+                  Skills &amp; Focus Areas {isAlumni && <span className="field-optional">(Optional)</span>}
                 </label>
-                <input
-                  id="prof-skills"
-                  type="text"
-                  className="form-input"
-                  value={formState.skillsText}
-                  onChange={(e) => setFormState({ ...formState, skillsText: e.target.value })}
-                />
+                <p className="card-muted skill-help-text">
+                  Type any skill (e.g. <strong>java</strong>, <strong>spring boot</strong>, <strong>redis</strong>) and press Enter to add.
+                </p>
+
+                <div className="skill-input-row">
+                  <input
+                    id="prof-skill-input"
+                    type="text"
+                    className="form-input"
+                    placeholder="e.g. java, spring boot, redis..."
+                    value={skillInput}
+                    onChange={(e) => setSkillInput(e.target.value)}
+                    onKeyDown={handleSkillKeyDown}
+                  />
+                  <button
+                    type="button"
+                    className="btn btn-outline btn-sm"
+                    onClick={() => {
+                      if (skillInput.trim()) {
+                        handleAddSkill(skillInput.trim());
+                        setSkillInput('');
+                      }
+                    }}
+                  >
+                    + Add Skill
+                  </button>
+                </div>
+
+                {/* Rendered Pill Tags matching user screenshot */}
+                <div className="skill-pills-display" aria-label="Selected skills">
+                  {skillsList.map((skill) => (
+                    <span key={skill} className="skill-dark-pill">
+                      <span className="skill-pill-text">{skill}</span>
+                      <button
+                        type="button"
+                        className="skill-pill-remove"
+                        onClick={() => handleRemoveSkill(skill)}
+                        aria-label={`Remove skill ${skill}`}
+                        title={`Remove ${skill}`}
+                      >
+                        &times;
+                      </button>
+                    </span>
+                  ))}
+                  {skillsList.length === 0 && (
+                    <span className="card-muted empty-skills-note">
+                      No skills added yet. Type above or click recommendations below.
+                    </span>
+                  )}
+                </div>
+
+                {/* Popular Skill Recommendations */}
+                <div className="quick-skills-wrap">
+                  <span className="quick-skills-label">Quick Add:</span>
+                  {(isAlumni
+                    ? ['java', 'spring boot', 'redis', 'microservices', 'kubernetes', 'aws', 'system design', 'kafka']
+                    : ['java', 'spring boot', 'redis', 'python', 'react', 'node.js', 'docker', 'sql', 'git', 'c++']
+                  ).map((rec) => (
+                    <button
+                      key={rec}
+                      type="button"
+                      className="quick-skill-chip"
+                      onClick={() => handleAddSkill(rec)}
+                    >
+                      + {rec}
+                    </button>
+                  ))}
+                </div>
               </div>
 
               <div className="form-field">
@@ -917,6 +1170,55 @@ export function MyProfilePage() {
                           </div>
                           <h4 className="post-title">{post.title}</h4>
                           <p className="post-content">{post.content}</p>
+
+                          {/* Post Photo Attachment */}
+                          {post.photoUrl && (
+                            <div className="post-media-photo-wrap">
+                              <img
+                                src={post.photoUrl}
+                                alt="Post attachment"
+                                className="post-media-photo"
+                                loading="lazy"
+                              />
+                            </div>
+                          )}
+
+                          {/* Post Video Attachment */}
+                          {post.videoUrl && (
+                            <div className="post-media-video-wrap">
+                              <video
+                                src={post.videoUrl}
+                                controls
+                                className="post-media-video"
+                                preload="metadata"
+                              />
+                            </div>
+                          )}
+
+                          {/* Post File Attachment */}
+                          {post.fileAttachment && (
+                            <div className="post-file-attachment-card">
+                              <div className="file-info">
+                                <span className="file-icon" aria-hidden="true">📄</span>
+                                <div>
+                                  <span className="file-name">{post.fileAttachment.name}</span>
+                                  {post.fileAttachment.size && (
+                                    <span className="file-size"> ({post.fileAttachment.size})</span>
+                                  )}
+                                </div>
+                              </div>
+                              {post.fileAttachment.url && (
+                                <a
+                                  href={post.fileAttachment.url}
+                                  download={post.fileAttachment.name}
+                                  className="btn btn-outline btn-sm file-download-btn"
+                                >
+                                  Download File 📥
+                                </a>
+                              )}
+                            </div>
+                          )}
+
                           {post.schedule && (
                             <div className="post-schedule-badge">
                               🗓️ {post.schedule}
@@ -1062,6 +1364,109 @@ export function MyProfilePage() {
                     setAlumniPostForm({ ...alumniPostForm, content: e.target.value })
                   }
                 />
+              </div>
+
+              {/* Media Attachments: Photos, Videos, Files */}
+              <div className="post-attachments-editor">
+                <label className="form-label">
+                  Attach Media (Photos, Videos, or Files)
+                </label>
+                <div className="attachment-button-row">
+                  <label className="btn btn-outline btn-sm attachment-upload-btn">
+                    <span>📷 Add Photo</span>
+                    <input
+                      type="file"
+                      accept="image/*"
+                      className="sr-only"
+                      onChange={handlePostPhotoUpload}
+                    />
+                  </label>
+                  <label className="btn btn-outline btn-sm attachment-upload-btn">
+                    <span>🎥 Add Video</span>
+                    <input
+                      type="file"
+                      accept="video/*"
+                      className="sr-only"
+                      onChange={handlePostVideoUpload}
+                    />
+                  </label>
+                  <label className="btn btn-outline btn-sm attachment-upload-btn">
+                    <span>📎 Attach File / PDF</span>
+                    <input
+                      type="file"
+                      accept=".pdf,.doc,.docx,.zip,.ppt,.pptx,.txt"
+                      className="sr-only"
+                      onChange={handlePostFileUpload}
+                    />
+                  </label>
+                </div>
+
+                {/* Previews of Attached Media */}
+                {alumniPostForm.photoUrl && (
+                  <div className="attachment-preview-card">
+                    <div className="preview-top">
+                      <span className="preview-tag">📷 Photo Attached</span>
+                      <button
+                        type="button"
+                        className="btn-icon-clear"
+                        onClick={() => setAlumniPostForm((p) => ({ ...p, photoUrl: '' }))}
+                        aria-label="Remove attached photo"
+                      >
+                        &times;
+                      </button>
+                    </div>
+                    <img
+                      src={alumniPostForm.photoUrl}
+                      alt="Attachment preview"
+                      className="attachment-thumb"
+                    />
+                  </div>
+                )}
+
+                {alumniPostForm.videoUrl && (
+                  <div className="attachment-preview-card">
+                    <div className="preview-top">
+                      <span className="preview-tag">🎥 Video Attached</span>
+                      <button
+                        type="button"
+                        className="btn-icon-clear"
+                        onClick={() => setAlumniPostForm((p) => ({ ...p, videoUrl: '' }))}
+                        aria-label="Remove attached video"
+                      >
+                        &times;
+                      </button>
+                    </div>
+                    <video
+                      src={alumniPostForm.videoUrl}
+                      controls
+                      className="attachment-video-preview"
+                    />
+                  </div>
+                )}
+
+                {alumniPostForm.fileAttachment && (
+                  <div className="attachment-preview-card file-preview-card">
+                    <div className="preview-top">
+                      <div className="file-preview-info">
+                        <span className="file-icon" aria-hidden="true">📄</span>
+                        <div>
+                          <strong>{alumniPostForm.fileAttachment.name}</strong>
+                          <span className="file-size-pill">
+                            {' '}({alumniPostForm.fileAttachment.size})
+                          </span>
+                        </div>
+                      </div>
+                      <button
+                        type="button"
+                        className="btn-icon-clear"
+                        onClick={() => setAlumniPostForm((p) => ({ ...p, fileAttachment: null }))}
+                        aria-label="Remove attached file"
+                      >
+                        &times;
+                      </button>
+                    </div>
+                  </div>
+                )}
               </div>
 
               <div className="modal-actions">

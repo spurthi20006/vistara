@@ -96,10 +96,10 @@ export function ProfileDetailPage({ kind }) {
             <h2 id="skills-heading" className="section-subheading">
               Skills &amp; Focus Areas
             </h2>
-            <div className="tag-list">
+            <div className="tag-list skill-pills-display">
               {person.skills.map((skill) => (
-                <span key={skill} className="tag">
-                  {skill}
+                <span key={skill} className="skill-dark-pill">
+                  <span className="skill-pill-text">{skill}</span>
                 </span>
               ))}
             </div>
@@ -234,6 +234,55 @@ export function ProfileDetailPage({ kind }) {
                     </div>
                     <h3 className="profile-post-title">{post.title}</h3>
                     <p className="profile-post-content">{post.content}</p>
+
+                    {/* Post Photo Attachment */}
+                    {post.photoUrl && (
+                      <div className="post-media-photo-wrap">
+                        <img
+                          src={post.photoUrl}
+                          alt="Post attachment"
+                          className="post-media-photo"
+                          loading="lazy"
+                        />
+                      </div>
+                    )}
+
+                    {/* Post Video Attachment */}
+                    {post.videoUrl && (
+                      <div className="post-media-video-wrap">
+                        <video
+                          src={post.videoUrl}
+                          controls
+                          className="post-media-video"
+                          preload="metadata"
+                        />
+                      </div>
+                    )}
+
+                    {/* Post File Attachment */}
+                    {post.fileAttachment && (
+                      <div className="post-file-attachment-card">
+                        <div className="file-info">
+                          <span className="file-icon" aria-hidden="true">📄</span>
+                          <div>
+                            <span className="file-name">{post.fileAttachment.name}</span>
+                            {post.fileAttachment.size && (
+                              <span className="file-size"> ({post.fileAttachment.size})</span>
+                            )}
+                          </div>
+                        </div>
+                        {post.fileAttachment.url && (
+                          <a
+                            href={post.fileAttachment.url}
+                            download={post.fileAttachment.name}
+                            className="btn btn-outline btn-sm file-download-btn"
+                          >
+                            Download File 📥
+                          </a>
+                        )}
+                      </div>
+                    )}
+
                     {post.schedule && (
                       <div className="profile-post-schedule">🗓️ {post.schedule}</div>
                     )}

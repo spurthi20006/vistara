@@ -90,13 +90,15 @@ export function ProjectDetailPage() {
           <h1 className="profile-detail-name">{project.title}</h1>
           <p className="profile-detail-sub">{project.summary}</p>
 
-          <img
-            src={project.thumbnail}
-            alt={`${project.title} architecture visual`}
-            width="640"
-            height="400"
-            className="project-detail-hero-img"
-          />
+          {project.thumbnail && (
+            <img
+              src={project.thumbnail}
+              alt={`${project.title} architecture visual`}
+              width="640"
+              height="400"
+              className="project-detail-hero-img"
+            />
+          )}
 
           <section aria-labelledby="proj-overview-heading">
             <h2 id="proj-overview-heading" className="section-subheading">

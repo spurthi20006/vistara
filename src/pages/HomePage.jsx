@@ -6,6 +6,7 @@ import { useAppData } from '../context/AppDataContext';
 import { useToast } from '../hooks/useToast';
 import { UNIVERSITY_CONTACT } from '../data/mockData';
 import './HomePage.css';
+import './ProfileDetailPage.css';
 
 export function HomePage() {
   const {
@@ -38,7 +39,51 @@ export function HomePage() {
     content: '',
     linkUrl: '',
     schedule: '',
+    photoUrl: '',
+    videoUrl: '',
+    fileAttachment: null,
   });
+
+  const handlePhotoUpload = (e) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+    const reader = new FileReader();
+    reader.onload = (ev) => {
+      setPostForm((prev) => ({ ...prev, photoUrl: ev.target?.result }));
+    };
+    reader.readAsDataURL(file);
+  };
+
+  const handleVideoUpload = (e) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+    const reader = new FileReader();
+    reader.onload = (ev) => {
+      setPostForm((prev) => ({ ...prev, videoUrl: ev.target?.result }));
+    };
+    reader.readAsDataURL(file);
+  };
+
+  const handleFileUpload = (e) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+    const sizeStr =
+      file.size > 1024 * 1024
+        ? `${(file.size / (1024 * 1024)).toFixed(1)} MB`
+        : `${Math.round(file.size / 1024)} KB`;
+    const reader = new FileReader();
+    reader.onload = (ev) => {
+      setPostForm((prev) => ({
+        ...prev,
+        fileAttachment: {
+          name: file.name,
+          size: sizeStr,
+          url: ev.target?.result,
+        },
+      }));
+    };
+    reader.readAsDataURL(file);
+  };
 
   // Aggregate and normalize all feed items from projects, community updates, alumni posts, and Q&A questions
   const allFeedItems = useMemo(() => {
@@ -92,6 +137,9 @@ export function HomePage() {
       tags: ['Alumni', apost.category || 'Mentorship'],
       linkUrl: apost.linkUrl,
       schedule: apost.schedule,
+      photoUrl: apost.photoUrl,
+      videoUrl: apost.videoUrl,
+      fileAttachment: apost.fileAttachment,
       likesCount: apost.likesCount || 0,
       commentsCount: apost.commentsCount || 0,
       targetUrl: `/alumni/${apost.authorId}`,
@@ -182,6 +230,9 @@ export function HomePage() {
       content: postForm.content,
       linkUrl: postForm.linkUrl,
       schedule: postForm.schedule,
+      photoUrl: postForm.photoUrl,
+      videoUrl: postForm.videoUrl,
+      fileAttachment: postForm.fileAttachment,
     });
 
     showToast({
@@ -196,6 +247,9 @@ export function HomePage() {
       content: '',
       linkUrl: '',
       schedule: '',
+      photoUrl: '',
+      videoUrl: '',
+      fileAttachment: null,
     });
     setIsPostModalOpen(false);
   };
@@ -416,6 +470,54 @@ export function HomePage() {
                       <div className="feed-schedule-badge">
                         <span aria-hidden="true">🗓️</span>
                         <span>{item.schedule}</span>
+                      </div>
+                    )}
+
+                    {/* Alumni Post Photo Attachment */}
+                    {item.feedType === 'alumni' && item.photoUrl && (
+                      <div className="post-media-photo-wrap">
+                        <img
+                          src={item.photoUrl}
+                          alt="Post attachment"
+                          className="post-media-photo"
+                          loading="lazy"
+                        />
+                      </div>
+                    )}
+
+                    {/* Alumni Post Video Attachment */}
+                    {item.feedType === 'alumni' && item.videoUrl && (
+                      <div className="post-media-video-wrap">
+                        <video
+                          src={item.videoUrl}
+                          controls
+                          className="post-media-video"
+                          preload="metadata"
+                        />
+                      </div>
+                    )}
+
+                    {/* Alumni Post File Attachment */}
+                    {item.feedType === 'alumni' && item.fileAttachment && (
+                      <div className="post-file-attachment-card">
+                        <div className="file-info">
+                          <span className="file-icon" aria-hidden="true">📄</span>
+                          <div>
+                            <span className="file-name">{item.fileAttachment.name}</span>
+                            {item.fileAttachment.size && (
+                              <span className="file-size"> ({item.fileAttachment.size})</span>
+                            )}
+                          </div>
+                        </div>
+                        {item.fileAttachment.url && (
+                          <a
+                            href={item.fileAttachment.url}
+                            download={item.fileAttachment.name}
+                            className="btn btn-outline btn-sm file-download-btn"
+                          >
+                            Download File 📥
+                          </a>
+                        )}
                       </div>
                     )}
 
@@ -642,6 +744,109 @@ export function HomePage() {
                   value={postForm.content}
                   onChange={(e) => setPostForm({ ...postForm, content: e.target.value })}
                 />
+              </div>
+
+              {/* Media Attachments: Photos, Videos, Files */}
+              <div className="post-attachments-editor">
+                <label className="form-label">
+                  Attach Media (Photos, Videos, or Files)
+                </label>
+                <div className="attachment-button-row">
+                  <label className="btn btn-outline btn-sm attachment-upload-btn">
+                    <span>📷 Add Photo</span>
+                    <input
+                      type="file"
+                      accept="image/*"
+                      className="sr-only"
+                      onChange={handlePhotoUpload}
+                    />
+                  </label>
+                  <label className="btn btn-outline btn-sm attachment-upload-btn">
+                    <span>🎥 Add Video</span>
+                    <input
+                      type="file"
+                      accept="video/*"
+                      className="sr-only"
+                      onChange={handleVideoUpload}
+                    />
+                  </label>
+                  <label className="btn btn-outline btn-sm attachment-upload-btn">
+                    <span>📎 Attach File / PDF</span>
+                    <input
+                      type="file"
+                      accept=".pdf,.doc,.docx,.zip,.ppt,.pptx,.txt"
+                      className="sr-only"
+                      onChange={handleFileUpload}
+                    />
+                  </label>
+                </div>
+
+                {/* Previews of Attached Media */}
+                {postForm.photoUrl && (
+                  <div className="attachment-preview-card">
+                    <div className="preview-top">
+                      <span className="preview-tag">📷 Photo Attached</span>
+                      <button
+                        type="button"
+                        className="btn-icon-clear"
+                        onClick={() => setPostForm((p) => ({ ...p, photoUrl: '' }))}
+                        aria-label="Remove attached photo"
+                      >
+                        &times;
+                      </button>
+                    </div>
+                    <img
+                      src={postForm.photoUrl}
+                      alt="Attachment preview"
+                      className="attachment-thumb"
+                    />
+                  </div>
+                )}
+
+                {postForm.videoUrl && (
+                  <div className="attachment-preview-card">
+                    <div className="preview-top">
+                      <span className="preview-tag">🎥 Video Attached</span>
+                      <button
+                        type="button"
+                        className="btn-icon-clear"
+                        onClick={() => setPostForm((p) => ({ ...p, videoUrl: '' }))}
+                        aria-label="Remove attached video"
+                      >
+                        &times;
+                      </button>
+                    </div>
+                    <video
+                      src={postForm.videoUrl}
+                      controls
+                      className="attachment-video-preview"
+                    />
+                  </div>
+                )}
+
+                {postForm.fileAttachment && (
+                  <div className="attachment-preview-card file-preview-card">
+                    <div className="preview-top">
+                      <div className="file-preview-info">
+                        <span className="file-icon" aria-hidden="true">📄</span>
+                        <div>
+                          <strong>{postForm.fileAttachment.name}</strong>
+                          <span className="file-size-pill">
+                            {' '}({postForm.fileAttachment.size})
+                          </span>
+                        </div>
+                      </div>
+                      <button
+                        type="button"
+                        className="btn-icon-clear"
+                        onClick={() => setPostForm((p) => ({ ...p, fileAttachment: null }))}
+                        aria-label="Remove attached file"
+                      >
+                        &times;
+                      </button>
+                    </div>
+                  </div>
+                )}
               </div>
 
               <div className="modal-actions">

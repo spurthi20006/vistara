@@ -823,7 +823,7 @@ export const INITIAL_PROJECTS = [
     id: 'proj-campus-pulse',
     title: 'CampusPulse Event & Room Finder',
     domain: 'Campus Utility',
-    thumbnail: '/images/project-campus-pulse.webp',
+    thumbnail: null,
     summary: 'Real-time classroom availability, club seminar schedules, and accessible indoor campus navigation.',
     description:
       'CampusPulse aggregates verified timetable data and student club reservations so students can find quiet study rooms, seminar halls, and live event check-ins without relying on scattered chat groups.',
@@ -838,7 +838,7 @@ export const INITIAL_PROJECTS = [
     id: 'proj-lab-track',
     title: 'LabTrack Smart Energy & Bench Monitor',
     domain: 'IoT & Hardware',
-    thumbnail: '/images/project-lab-track.webp',
+    thumbnail: null,
     summary: 'Low-cost ESP32 telemetry tracking oscilloscope bench usage and automated lab power alerts.',
     description:
       'Built for the Electronics and Mechatronics workshops, LabTrack tracks active bench occupancy, alerts coordinators when soldering stations remain powered after hours, and logs weekly energy savings.',
@@ -853,7 +853,7 @@ export const INITIAL_PROJECTS = [
     id: 'proj-study-sync',
     title: 'StudySync Verified Lecture Index',
     domain: 'EdTech & AI',
-    thumbnail: '/images/project-study-sync.webp',
+    thumbnail: null,
     summary: 'Searchable archive of syllabus-mapped notes, past question papers, and peer study rooms.',
     description:
       'StudySync organizes peer-reviewed course guides by semester and subject code, paired with semantic keyword lookup so first-year students can locate verified lab manuals in seconds.',
@@ -868,7 +868,7 @@ export const INITIAL_PROJECTS = [
     id: 'proj-green-shuttle',
     title: 'GreenShuttle Live Campus Transit',
     domain: 'Sustainability',
-    thumbnail: '/images/project-green-shuttle.webp',
+    thumbnail: null,
     summary: 'Live electric shuttle ETA board linking hostel gates, library stops, and metro feeders.',
     description:
       'GreenShuttle pairs lightweight GPS beacons on campus electric shuttles with a mobile-friendly arrival board, cutting peak-hour waiting times between North Hostel and Academic Block C.',

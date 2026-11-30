@@ -16,6 +16,7 @@ const EMPTY_PROJECT_FORM = {
   techStack: '',
   githubUrl: '',
   deploymentUrl: '',
+  thumbnail: '',
 };
 
 export function ProjectsPage() {
@@ -28,6 +29,7 @@ export function ProjectsPage() {
   const [errors, setErrors] = useState({});
   const [submitSuccess, setSubmitSuccess] = useState(null);
   const [pendingDelete, setPendingDelete] = useState(null);
+  const screenshotInputRef = useRef(null);
 
   const fieldRefs = {
     title: useRef(null),
@@ -104,6 +106,22 @@ export function ProjectsPage() {
       title: 'Project published',
       message: `"${created.title}" is now live in the campus showcase.`,
     });
+  };
+
+  const handleScreenshotUpload = (e) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+    if (!file.type.startsWith('image/')) {
+      showToast({ type: 'error', title: 'Invalid file', message: 'Please select an image file (PNG, JPG, etc.).' });
+      return;
+    }
+    if (file.size > 5 * 1024 * 1024) {
+      showToast({ type: 'error', title: 'File too large', message: 'Screenshot must be under 5 MB.' });
+      return;
+    }
+    const reader = new FileReader();
+    reader.onload = () => setFormData((prev) => ({ ...prev, thumbnail: reader.result }));
+    reader.readAsDataURL(file);
   };
 
   const handleConfirmDelete = () => {
@@ -346,6 +364,49 @@ export function ProjectsPage() {
                   </div>
                 </div>
 
+                <div className="form-field">
+                  <label className="form-label">
+                    Project Screenshot (optional)
+                  </label>
+                  <p className="field-hint" style={{ fontSize: '0.82rem', color: 'var(--color-text-muted)', marginBottom: '0.5rem' }}>
+                    Upload a screenshot of your project. If not provided, the card will show without an image.
+                  </p>
+                  {formData.thumbnail ? (
+                    <div className="screenshot-preview-wrap">
+                      <img
+                        src={formData.thumbnail}
+                        alt="Project screenshot preview"
+                        className="screenshot-preview-img"
+                      />
+                      <button
+                        type="button"
+                        className="btn btn-outline btn-sm"
+                        onClick={() => {
+                          setFormData((prev) => ({ ...prev, thumbnail: '' }));
+                          if (screenshotInputRef.current) screenshotInputRef.current.value = '';
+                        }}
+                      >
+                        ✕ Remove Screenshot
+                      </button>
+                    </div>
+                  ) : (
+                    <button
+                      type="button"
+                      className="btn btn-outline screenshot-upload-btn"
+                      onClick={() => screenshotInputRef.current?.click()}
+                    >
+                      📷 Upload Screenshot
+                    </button>
+                  )}
+                  <input
+                    ref={screenshotInputRef}
+                    type="file"
+                    accept="image/*"
+                    style={{ display: 'none' }}
+                    onChange={handleScreenshotUpload}
+                  />
+                </div>
+
                 <div>
                   <button type="submit" className="btn btn-primary">
                     Publish Project
@@ -387,14 +448,16 @@ export function ProjectsPage() {
           <div className="card-grid">
             {visibleProjects.map((project) => (
               <article key={project.id} className="card card-interactive">
-                <img
-                  src={project.thumbnail}
-                  alt={`${project.title} preview`}
-                  width="640"
-                  height="400"
-                  loading="lazy"
-                  className="project-card-thumb"
-                />
+                {project.thumbnail && (
+                  <img
+                    src={project.thumbnail}
+                    alt={`${project.title} preview`}
+                    width="640"
+                    height="400"
+                    loading="lazy"
+                    className="project-card-thumb"
+                  />
+                )}
                 <span className="tag">{project.domain}</span>
                 <h2 className="card-heading">
                   <Link to={`/projects/${project.id}`}>{project.title}</Link>

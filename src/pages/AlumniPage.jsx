@@ -7,14 +7,81 @@ import { useAppData } from '../context/AppDataContext';
 import { useToast } from '../hooks/useToast';
 import { CAMPUS_BRANCHES, TOTAL_CAMPUS_BRANCHES, matchesBranch } from '../data/mockData';
 import './DirectoryPages.css';
+import './ProfileDetailPage.css';
 
 export function AlumniPage() {
-  const { alumni, currentUser, peers, sendPeerRequest, acceptConnectionRequest, removePeer } = useAppData();
+  const {
+    alumni,
+    currentUser,
+    peers,
+    sendPeerRequest,
+    acceptConnectionRequest,
+    removePeer,
+    addAlumni,
+  } = useAppData();
   const { showToast } = useToast();
   const [department, setDepartment] = useState('All');
   const [searchTerm, setSearchTerm] = useState('');
   const [isLoading, setIsLoading] = useState(true);
   const [pendingRemove, setPendingRemove] = useState(null);
+
+  // Add Alumni Profile Modal State
+  const [isAddAlumniOpen, setIsAddAlumniOpen] = useState(false);
+  const [newAlumniForm, setNewAlumniForm] = useState({
+    name: '',
+    role: '',
+    company: '',
+    department: 'Computer Science & Engineering',
+    graduationYear: '2023',
+    location: 'Bengaluru, India',
+    skillsText: 'java, spring boot, redis',
+    bio: '',
+  });
+
+  const handleCreateAlumni = (e) => {
+    e.preventDefault();
+    if (!newAlumniForm.name.trim() || !newAlumniForm.company.trim() || !newAlumniForm.role.trim()) {
+      showToast({
+        type: 'error',
+        title: 'Missing Fields',
+        message: 'Name, Role, and Company are required.',
+      });
+      return;
+    }
+    const skills = newAlumniForm.skillsText
+      .split(',')
+      .map((s) => s.trim())
+      .filter(Boolean);
+
+    const created = addAlumni({
+      name: newAlumniForm.name.trim(),
+      role: newAlumniForm.role.trim(),
+      company: newAlumniForm.company.trim(),
+      department: newAlumniForm.department,
+      graduationYear: newAlumniForm.graduationYear.trim() || '2023',
+      location: newAlumniForm.location.trim() || 'Bengaluru, India',
+      skills: skills.length > 0 ? skills : ['java', 'spring boot', 'redis'],
+      bio: newAlumniForm.bio.trim() || 'Alumni mentor happy to connect with students.',
+    });
+
+    showToast({
+      type: 'success',
+      title: 'Alumni Profile Added!',
+      message: `${created.name} is now listed in the alumni directory.`,
+    });
+
+    setNewAlumniForm({
+      name: '',
+      role: '',
+      company: '',
+      department: 'Computer Science & Engineering',
+      graduationYear: '2023',
+      location: 'Bengaluru, India',
+      skillsText: 'java, spring boot, redis',
+      bio: '',
+    });
+    setIsAddAlumniOpen(false);
+  };
 
   useEffect(() => {
     const timer = window.setTimeout(() => setIsLoading(false), 380);
@@ -104,12 +171,22 @@ export function AlumniPage() {
         description="Connect with University Connect alumni working across engineering, VLSI, product design, and machine learning research."
       />
       <div className="container">
-        <div className="page-header">
-          <h1 className="page-title">Alumni Directory</h1>
-          <p className="page-subtitle">
-            Browse verified graduates offering system design reviews, portfolio critiques, and
-            internship advice.
-          </p>
+        <div className="page-header-row">
+          <div className="page-header">
+            <h1 className="page-title">Alumni Directory</h1>
+            <p className="page-subtitle">
+              Browse verified graduates offering system design reviews, portfolio critiques, and
+              internship advice.
+            </p>
+          </div>
+          <button
+            type="button"
+            className="btn btn-primary btn-sm btn-add-profile"
+            onClick={() => setIsAddAlumniOpen(true)}
+            aria-label="Add new alumni profile"
+          >
+            + Add Alumni Profile
+          </button>
         </div>
 
         <div className="filter-bar">
@@ -200,10 +277,10 @@ export function AlumniPage() {
                     </div>
                   </div>
                   <p className="card-muted">{person.bio}</p>
-                  <div className="tag-list">
+                  <div className="tag-list skill-pills-display">
                     {person.skills.map((skill) => (
-                      <span key={skill} className="tag">
-                        {skill}
+                      <span key={skill} className="skill-dark-pill">
+                        <span className="skill-pill-text">{skill}</span>
                       </span>
                     ))}
                   </div>
@@ -290,6 +367,181 @@ export function AlumniPage() {
         onConfirm={handleConfirmRemove}
         onCancel={() => setPendingRemove(null)}
       />
+
+      {/* Add Alumni Profile Modal */}
+      {isAddAlumniOpen && (
+        <div
+          className="modal-backdrop"
+          role="dialog"
+          aria-modal="true"
+          aria-labelledby="modal-add-alumni-title"
+        >
+          <div className="modal-content card">
+            <div className="modal-header">
+              <h3 id="modal-add-alumni-title">Add Alumni Mentor Profile</h3>
+              <button
+                type="button"
+                className="modal-close-btn"
+                onClick={() => setIsAddAlumniOpen(false)}
+                aria-label="Close modal"
+              >
+                &times;
+              </button>
+            </div>
+            <form onSubmit={handleCreateAlumni} className="modal-form">
+              <div className="form-group">
+                <label htmlFor="new-alumni-name" className="form-label">
+                  Full Name *
+                </label>
+                <input
+                  id="new-alumni-name"
+                  type="text"
+                  className="form-input"
+                  required
+                  placeholder="e.g. Varun Reddy"
+                  value={newAlumniForm.name}
+                  onChange={(e) =>
+                    setNewAlumniForm({ ...newAlumniForm, name: e.target.value })
+                  }
+                />
+              </div>
+
+              <div className="modal-form-row">
+                <div className="form-group">
+                  <label htmlFor="new-alumni-role" className="form-label">
+                    Job Role *
+                  </label>
+                  <input
+                    id="new-alumni-role"
+                    type="text"
+                    className="form-input"
+                    required
+                    placeholder="e.g. Senior Backend Engineer"
+                    value={newAlumniForm.role}
+                    onChange={(e) =>
+                      setNewAlumniForm({ ...newAlumniForm, role: e.target.value })
+                    }
+                  />
+                </div>
+                <div className="form-group">
+                  <label htmlFor="new-alumni-comp" className="form-label">
+                    Company / Organization *
+                  </label>
+                  <input
+                    id="new-alumni-comp"
+                    type="text"
+                    className="form-input"
+                    required
+                    placeholder="e.g. Razorpay, Swiggy, Google"
+                    value={newAlumniForm.company}
+                    onChange={(e) =>
+                      setNewAlumniForm({ ...newAlumniForm, company: e.target.value })
+                    }
+                  />
+                </div>
+              </div>
+
+              <div className="modal-form-row">
+                <div className="form-group">
+                  <label htmlFor="new-alumni-grad" className="form-label">
+                    Graduation Year
+                  </label>
+                  <input
+                    id="new-alumni-grad"
+                    type="text"
+                    className="form-input"
+                    placeholder="e.g. 2023"
+                    value={newAlumniForm.graduationYear}
+                    onChange={(e) =>
+                      setNewAlumniForm({ ...newAlumniForm, graduationYear: e.target.value })
+                    }
+                  />
+                </div>
+                <div className="form-group">
+                  <label htmlFor="new-alumni-loc" className="form-label">
+                    Location
+                  </label>
+                  <input
+                    id="new-alumni-loc"
+                    type="text"
+                    className="form-input"
+                    placeholder="e.g. Bengaluru, India"
+                    value={newAlumniForm.location}
+                    onChange={(e) =>
+                      setNewAlumniForm({ ...newAlumniForm, location: e.target.value })
+                    }
+                  />
+                </div>
+              </div>
+
+              <div className="form-group">
+                <label htmlFor="new-alumni-dept" className="form-label">
+                  Graduated Branch / Department ({TOTAL_CAMPUS_BRANCHES} Branches)
+                </label>
+                <select
+                  id="new-alumni-dept"
+                  className="form-select"
+                  value={newAlumniForm.department}
+                  onChange={(e) =>
+                    setNewAlumniForm({ ...newAlumniForm, department: e.target.value })
+                  }
+                >
+                  {CAMPUS_BRANCHES.map((b) => (
+                    <option key={b.code} value={b.name}>
+                      {b.label}
+                    </option>
+                  ))}
+                </select>
+              </div>
+
+              <div className="form-group">
+                <label htmlFor="new-alumni-skills" className="form-label">
+                  Skills &amp; Technologies (comma-separated)
+                </label>
+                <input
+                  id="new-alumni-skills"
+                  type="text"
+                  className="form-input"
+                  placeholder="e.g. java, spring boot, redis, kubernetes"
+                  value={newAlumniForm.skillsText}
+                  onChange={(e) =>
+                    setNewAlumniForm({ ...newAlumniForm, skillsText: e.target.value })
+                  }
+                />
+              </div>
+
+              <div className="form-group">
+                <label htmlFor="new-alumni-bio" className="form-label">
+                  Short Bio / Mentorship Topics
+                </label>
+                <textarea
+                  id="new-alumni-bio"
+                  className="form-textarea"
+                  rows={3}
+                  placeholder="What topics can students ask you for guidance on?"
+                  value={newAlumniForm.bio}
+                  onChange={(e) =>
+                    setNewAlumniForm({ ...newAlumniForm, bio: e.target.value })
+                  }
+                />
+              </div>
+
+              <div className="modal-actions">
+                <button
+                  type="button"
+                  className="btn btn-outline"
+                  onClick={() => setIsAddAlumniOpen(false)}
+                >
+                  Cancel
+                </button>
+                <button type="submit" className="btn btn-primary">
+                  Create Alumni Profile
+                </button>
+              </div>
+            </form>
+          </div>
+        </div>
+      )}
     </section>
   );
 }

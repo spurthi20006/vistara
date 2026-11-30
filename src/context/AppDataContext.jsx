@@ -274,6 +274,54 @@ export function AppDataProvider({ children }) {
     );
   }, []);
 
+  const addStudent = useCallback((studentInput) => {
+    const newStudent = {
+      id: `stu-${Date.now()}`,
+      name: studentInput.name.trim(),
+      email: studentInput.email ? studentInput.email.trim() : `${studentInput.name.toLowerCase().replace(/\s+/g, '.')}@universityconnect.edu.in`,
+      role: 'student',
+      roleLabel: 'Student',
+      year: studentInput.year || '1st Year B.E',
+      department: studentInput.department || 'Computer Science & Engineering',
+      usn: studentInput.usn ? studentInput.usn.trim().toUpperCase() : `1IP26CS${Math.floor(100 + Math.random() * 900)}`,
+      avatar: studentInput.avatar || `https://images.unsplash.com/photo-1534528741775-53994a69daeb?auto=format&fit=crop&w=256&h=256&q=80`,
+      skills: Array.isArray(studentInput.skills) ? studentInput.skills : (studentInput.skillsText ? studentInput.skillsText.split(',').map((s) => s.trim()).filter(Boolean) : ['Java', 'Spring Boot']),
+      interests: studentInput.interests || ['Software Engineering', 'Open Source'],
+      githubUrl: studentInput.githubUrl || 'https://github.com',
+      portfolioUrl: studentInput.portfolioUrl || 'https://universityconnect.edu.in',
+      lookingForTeam: studentInput.lookingForTeam ?? true,
+      preferredTrack: studentInput.preferredTrack || 'Campus Sustainability',
+      bio: studentInput.bio ? studentInput.bio.trim() : 'Enthusiastic engineering student eager to collaborate on projects.',
+      certificates: studentInput.certificates || [],
+      experiences: studentInput.experiences || [],
+      updatedAt: new Date().toISOString().slice(0, 10),
+    };
+    setStudents((prev) => [newStudent, ...prev]);
+    return newStudent;
+  }, []);
+
+  const addAlumni = useCallback((alumniInput) => {
+    const newAlumni = {
+      id: `alm-${Date.now()}`,
+      name: alumniInput.name.trim(),
+      email: alumniInput.email ? alumniInput.email.trim() : `${alumniInput.name.toLowerCase().replace(/\s+/g, '.')}@alumni.universityconnect.edu.in`,
+      role: alumniInput.jobRole || alumniInput.role || 'Senior Software Engineer',
+      company: alumniInput.company || 'Tech Systems',
+      graduationYear: alumniInput.graduationYear || '2023',
+      department: alumniInput.department || 'Computer Science & Engineering',
+      location: alumniInput.location || 'Bengaluru, India',
+      avatar: alumniInput.avatar || `https://images.unsplash.com/photo-1507003211169-0a1dd7228f2d?auto=format&fit=crop&w=256&h=256&q=80`,
+      skills: Array.isArray(alumniInput.skills) ? alumniInput.skills : (alumniInput.skillsText ? alumniInput.skillsText.split(',').map((s) => s.trim()).filter(Boolean) : ['Java', 'Spring Boot', 'Redis']),
+      mentorshipTopics: alumniInput.mentorshipTopics || ['System Design', 'Interview Preparation', 'Career Guidance'],
+      githubUrl: alumniInput.githubUrl || 'https://github.com',
+      portfolioUrl: alumniInput.portfolioUrl || 'https://universityconnect.edu.in',
+      bio: alumniInput.bio ? alumniInput.bio.trim() : 'Alumni mentor happy to guide students with career planning and interview prep.',
+      updatedAt: new Date().toISOString().slice(0, 10),
+    };
+    setAlumni((prev) => [newAlumni, ...prev]);
+    return newAlumni;
+  }, []);
+
   const addAlumniPost = useCallback(
     (postInput) => {
       const newPost = {
@@ -283,11 +331,16 @@ export function AppDataProvider({ children }) {
         authorRole: currentUser?.jobRole
           ? `${currentUser.jobRole} at ${currentUser.company || 'Alumni Network'}`
           : 'Alumni Mentor',
+        authorAvatar: currentUser?.avatar || 'https://images.unsplash.com/photo-1534528741775-53994a69daeb?auto=format&fit=crop&w=256&h=256&q=80',
         title: postInput.title.trim(),
         content: postInput.content.trim(),
         category: postInput.category || 'Mentorship',
         linkUrl: postInput.linkUrl ? postInput.linkUrl.trim() : '',
         schedule: postInput.schedule ? postInput.schedule.trim() : '',
+        photoUrl: postInput.photoUrl ? postInput.photoUrl.trim() : '',
+        videoUrl: postInput.videoUrl ? postInput.videoUrl.trim() : '',
+        fileAttachment: postInput.fileAttachment || null,
+        mediaAttachments: postInput.mediaAttachments || [],
         createdAt: new Date().toISOString().slice(0, 10),
         likesCount: 0,
         commentsCount: 0,
@@ -315,7 +368,7 @@ export function AppDataProvider({ children }) {
         id: `proj-${Date.now()}`,
         title: projectInput.title.trim(),
         domain: projectInput.domain,
-        thumbnail: '/images/project-campus-pulse.webp',
+        thumbnail: projectInput.thumbnail || null,
         summary: projectInput.summary.trim(),
         description: projectInput.description.trim(),
         techStack: projectInput.techStack
@@ -558,6 +611,8 @@ export function AppDataProvider({ children }) {
       updateCurrentUserProfile,
       alumni,
       students,
+      addStudent,
+      addAlumni,
       communities,
       joinCommunity,
       leaveCommunity,
@@ -599,6 +654,8 @@ export function AppDataProvider({ children }) {
       updateCurrentUserProfile,
       alumni,
       students,
+      addStudent,
+      addAlumni,
       communities,
       joinCommunity,
       leaveCommunity,
