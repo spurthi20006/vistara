@@ -36,3 +36,30 @@ export function SkeletonList({ count = 3 }) {
     </div>
   );
 }
+
+export function SkeletonDetail({ label = 'Loading details' }) {
+  return (
+    <div className="card skeleton-detail-card" role="status" aria-label={label}>
+      <span className="sr-only">{label}, please wait...</span>
+      <div className="skeleton-box skeleton-banner" aria-hidden="true" />
+      <div className="skeleton-row" aria-hidden="true">
+        <div className="skeleton-box skeleton-avatar" />
+        <div className="skeleton-col">
+          <div className="skeleton-box skeleton-line skeleton-line-md" />
+          <div className="skeleton-box skeleton-line skeleton-line-sm" />
+        </div>
+      </div>
+      <div className="skeleton-box skeleton-line" aria-hidden="true" />
+      <div className="skeleton-box skeleton-line skeleton-line-lg" aria-hidden="true" />
+      <div className="skeleton-tags" aria-hidden="true">
+        <div className="skeleton-box skeleton-pill" />
+        <div className="skeleton-box skeleton-pill" />
+        <div className="skeleton-box skeleton-pill" />
+      </div>
+      <div className="skeleton-detail-grid" aria-hidden="true">
+        <div className="skeleton-box skeleton-detail-block" />
+        <div className="skeleton-box skeleton-detail-block" />
+      </div>
+    </div>
+  );
+}

@@ -1,4 +1,5 @@
 import { useState, useEffect, useMemo } from 'react';
+import { Link, useLocation, useSearchParams, useNavigationType } from 'react-router-dom';
 import { PageMeta } from '../components/PageMeta';
 import { SkeletonCard } from '../components/Skeleton';
 import { ConfirmModal } from '../components/ConfirmModal';
@@ -8,19 +9,35 @@ import { useToast } from '../hooks/useToast';
 export function CommunitiesPage() {
   const { communities, joinCommunity, leaveCommunity } = useAppData();
   const { showToast } = useToast();
-  const [category, setCategory] = useState('All');
-  const [isLoading, setIsLoading] = useState(true);
+  const location = useLocation();
+  const navigationType = useNavigationType();
+  const [searchParams, setSearchParams] = useSearchParams();
+  const [isLoading, setIsLoading] = useState(() => navigationType !== 'POP');
   const [pendingLeave, setPendingLeave] = useState(null);
 
   useEffect(() => {
+    if (!isLoading) return undefined;
     const timer = window.setTimeout(() => setIsLoading(false), 360);
     return () => window.clearTimeout(timer);
-  }, []);
+  }, [isLoading]);
 
   const categories = useMemo(
     () => ['All', ...Array.from(new Set(communities.map((c) => c.category)))],
     [communities]
   );
+
+  const rawCategory = searchParams.get('category') || 'All';
+  const category = categories.includes(rawCategory) ? rawCategory : 'All';
+
+  const handleCategoryChange = (cat) => {
+    const next = new URLSearchParams(searchParams);
+    if (cat === 'All') {
+      next.delete('category');
+    } else {
+      next.set('category', cat);
+    }
+    setSearchParams(next, { replace: true });
+  };
 
   const visibleCommunities = useMemo(() => {
     if (category === 'All') return communities;
@@ -54,13 +71,7 @@ export function CommunitiesPage() {
         description="Join engineering guilds, research circles, design studios, and robotics labs across University Connect."
       />
       <div className="container">
-        <div className="page-header">
-          <h1 className="page-title">Campus Communities</h1>
-          <p className="page-subtitle">
-            Student-run societies and alumni-advised technical guilds hosting weekly campus
-            sessions.
-          </p>
-        </div>
+        <h1 className="sr-only">Campus Communities</h1>
 
         <div className="filter-bar" role="group" aria-label="Filter communities by category">
           {categories.map((cat) => (
@@ -68,7 +79,7 @@ export function CommunitiesPage() {
               key={cat}
               type="button"
               className={`btn btn-sm ${category === cat ? 'btn-primary' : 'btn-outline'}`}
-              onClick={() => setCategory(cat)}
+              onClick={() => handleCategoryChange(cat)}
               aria-pressed={category === cat}
             >
               {cat}
@@ -90,7 +101,15 @@ export function CommunitiesPage() {
                   <span className="tag">{community.category}</span>
                   <span className="card-meta-count">{community.membersCount} members</span>
                 </div>
-                <h2 className="card-heading">{community.name}</h2>
+                <h2 className="card-heading">
+                  <Link
+                    to={`/communities/${community.id}`}
+                    state={{ from: `${location.pathname}${location.search}` }}
+                    className="card-title-link"
+                  >
+                    {community.name}
+                  </Link>
+                </h2>
                 <p className="card-muted">{community.description}</p>
                 <p className="community-schedule">
                   Lead: {community.lead}

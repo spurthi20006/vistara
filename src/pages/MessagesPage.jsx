@@ -151,12 +151,7 @@ export function MessagesPage() {
         description="Direct messaging and conversation history between students and alumni on University Connect."
       />
       <div className="container">
-        <div className="page-header">
-          <h1 className="page-title">Messages</h1>
-          <p className="page-subtitle">
-            View your conversation history and message students or alumni mentors directly.
-          </p>
-        </div>
+        <h1 className="sr-only">Messages</h1>
 
         <div className="messages-shell">
           <aside className="card messages-sidebar" aria-label="Conversations">

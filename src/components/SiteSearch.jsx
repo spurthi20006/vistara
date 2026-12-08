@@ -5,7 +5,7 @@ import { useKeyboardNav } from '../hooks/useKeyboardNav';
 import './SiteSearch.css';
 
 export function SiteSearch({ onNavigate }) {
-  const { alumni, students, communities, projects, questions, currentUser } = useAppData();
+  const { alumni, students, communities, hackathons, projects, questions, currentUser } = useAppData();
   const [query, setQuery] = useState('');
   const [isOpen, setIsOpen] = useState(false);
   const wrapperRef = useRef(null);
@@ -52,7 +52,20 @@ export function SiteSearch({ onNavigate }) {
             category: 'Community',
             title: item.name,
             subtitle: `${item.category} · ${item.membersCount} members`,
-            to: '/communities',
+            to: `/communities/${item.id}`,
+          });
+        }
+      });
+
+      hackathons.forEach((item) => {
+        const haystack = `${item.title} ${item.mode || ''} ${item.description} ${(item.tracks || []).join(' ')}`.toLowerCase();
+        if (haystack.includes(trimmed)) {
+          matches.push({
+            id: item.id,
+            category: 'Hackathon',
+            title: item.title,
+            subtitle: `${item.date} · ${item.mode}`,
+            to: `/hackathons/${item.id}`,
           });
         }
       });
@@ -85,7 +98,7 @@ export function SiteSearch({ onNavigate }) {
     });
 
     return matches.slice(0, 10);
-  }, [query, alumni, students, communities, projects, questions]);
+  }, [query, alumni, students, communities, hackathons, projects, questions, currentUser?.role]);
 
   const handleSelectItem = useCallback(
     (index) => {

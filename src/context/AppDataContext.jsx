@@ -1,5 +1,12 @@
-import { createContext, useContext, useState, useCallback, useMemo } from 'react';
+import { createContext, useContext, useState, useCallback, useMemo, useRef } from 'react';
 import { useLocalStorage } from '../hooks/useLocalStorage';
+import {
+  validateLinkedInUrl,
+  validateGitHubUrl,
+  validatePortfolioUrl,
+  validateResumeUrl,
+  validateResumeFile,
+} from '../utils/professionalLinks';
 import {
   INITIAL_ALUMNI,
   INITIAL_STUDENTS,
@@ -59,6 +66,10 @@ const DEFAULT_MEMBER_PROFILES = {
     department: 'Computer Science & Engineering',
     yearOrBatch: '4th Year B.E',
     githubUrl: 'https://github.com/kabir-sharma-dev',
+    linkedinUrl: '',
+    resumeUrl: '',
+    resumeName: '',
+    resumeSize: 0,
     portfolioUrl: 'https://kabirsharma.dev',
     skills: ['React', 'Node.js', 'WebSockets', 'Docker'],
     interests: ['Developer Tooling', 'Campus Transit Systems', 'Hackathons'],
@@ -107,12 +118,16 @@ const DEFAULT_MEMBER_PROFILES = {
     roleLabel: 'Alumni Mentor',
     jobRole: 'Senior Backend Engineer',
     company: 'Razorpay',
+    location: 'Bengaluru, Karnataka',
+    avatar: '/images/avatar-1.webp',
     usn: '1IP16CS014',
     department: 'Computer Science & Engineering',
     yearOrBatch: 'Class of 2020',
+    graduationYear: '2020',
     githubUrl: 'https://github.com/aarav-mehta-uc',
     portfolioUrl: 'https://aaravmehta.dev',
     skills: ['Distributed Systems', 'Go', 'PostgreSQL', 'Kubernetes'],
+    mentorshipTopics: ['System Design Reviews', 'Backend Internships', 'Open Source Maintainer Prep'],
     bio: 'Designs high-throughput payment settlement pipelines and mentors final-year undergraduates on system design interviews.',
     updatedAt: '2026-11-18',
   },
@@ -120,8 +135,8 @@ const DEFAULT_MEMBER_PROFILES = {
 
 export function AppDataProvider({ children }) {
   const [currentUser, setCurrentUser] = useLocalStorage('uc-current-user', null);
-  const [alumni, setAlumni] = useState(INITIAL_ALUMNI);
-  const [students, setStudents] = useState(INITIAL_STUDENTS);
+  const [alumni, setAlumni] = useLocalStorage('uc-alumni-v1', INITIAL_ALUMNI);
+  const [students, setStudents] = useLocalStorage('uc-students-v1', INITIAL_STUDENTS);
   const [communities, setCommunities] = useState(INITIAL_COMMUNITIES);
   const [communityUpdates, setCommunityUpdates] = useState(INITIAL_COMMUNITY_UPDATES);
   const [alumniPosts, setAlumniPosts] = useLocalStorage('uc-alumni-posts', INITIAL_ALUMNI_POSTS);
@@ -135,16 +150,47 @@ export function AppDataProvider({ children }) {
     INITIAL_MESSAGES_BY_THREAD
   );
 
+  const communitiesRef = useRef(communities);
+  communitiesRef.current = communities;
+  const hackathonsRef = useRef(hackathons);
+  hackathonsRef.current = hackathons;
+  const studentsRef = useRef(students);
+  studentsRef.current = students;
+  const alumniRef = useRef(alumni);
+  alumniRef.current = alumni;
+  const currentUserRef = useRef(currentUser);
+  currentUserRef.current = currentUser;
+
   const loginAsRole = useCallback(
     (roleKey, customEmail) => {
       const safeRole = roleKey === 'alumni' ? 'alumni' : 'student';
       const preset = DEFAULT_MEMBER_PROFILES[safeRole] || DEFAULT_MEMBER_PROFILES.student;
-      const loggedUser = {
+      const persistedRecord =
+        safeRole === 'student'
+          ? (studentsRef.current || []).find((s) => s.id === preset.id)
+          : (alumniRef.current || []).find((a) => a.id === preset.id);
+
+      const merged = {
         ...preset,
-        email: customEmail ? customEmail.trim() : preset.email,
+        ...(persistedRecord || {}),
+        role: preset.role,
+        roleLabel: preset.roleLabel,
+        jobRole:
+          safeRole === 'alumni'
+            ? persistedRecord?.jobRole || persistedRecord?.role || preset.jobRole
+            : '',
+        yearOrBatch:
+          persistedRecord?.yearOrBatch ||
+          persistedRecord?.year ||
+          (persistedRecord?.graduationYear
+            ? `Class of ${persistedRecord.graduationYear}`
+            : preset.yearOrBatch),
+        email: customEmail
+          ? customEmail.trim()
+          : persistedRecord?.email || preset.email,
       };
-      setCurrentUser(loggedUser);
-      return loggedUser;
+      setCurrentUser(merged);
+      return merged;
     },
     [setCurrentUser]
   );
@@ -158,20 +204,45 @@ export function AppDataProvider({ children }) {
         email: payload.email.trim(),
         role: roleKey,
         roleLabel: roleKey === 'alumni' ? 'Alumni Mentor' : 'Student',
+        jobRole: roleKey === 'alumni' ? 'Alumni Mentor' : '',
+        company: roleKey === 'alumni' ? 'Alumni Network' : '',
+        location: roleKey === 'alumni' ? 'India' : '',
         usn: payload.usn ? payload.usn.trim().toUpperCase() : '',
         department: payload.department,
         yearOrBatch: payload.graduationYear,
+        year: payload.graduationYear || '1st Year B.E',
+        graduationYear: payload.graduationYear || '2024',
+        avatar: roleKey === 'alumni' ? '/images/avatar-1.webp' : '/images/avatar-5.webp',
         githubUrl: 'https://github.com/university-connect',
-        portfolioUrl: 'https://universityconnect.edu.in',
+        linkedinUrl: '',
+        resumeUrl: '',
+        resumeName: '',
+        resumeSize: 0,
+        portfolioUrl: '',
         skills: ['Campus Member'],
+        interests: roleKey === 'student' ? ['Software Engineering'] : [],
+        mentorshipTopics: roleKey === 'alumni' ? ['Career Guidance'] : [],
+        lookingForTeam: roleKey === 'student',
+        preferredTrack: 'Campus Sustainability',
         bio: 'New University Connect community member.',
         utm: payload.utm,
         updatedAt: new Date().toISOString().slice(0, 10),
       };
       setCurrentUser(newUser);
+      if (roleKey === 'student') {
+        setStudents((prev) => [newUser, ...prev]);
+      } else {
+        setAlumni((prev) => [
+          {
+            ...newUser,
+            role: newUser.jobRole,
+          },
+          ...prev,
+        ]);
+      }
       return newUser;
     },
-    [setCurrentUser]
+    [setCurrentUser, setStudents, setAlumni]
   );
 
   const logout = useCallback(() => {
@@ -180,34 +251,203 @@ export function AppDataProvider({ children }) {
 
   const updateCurrentUserProfile = useCallback(
     (updates) => {
-      setCurrentUser((prev) => {
-        if (!prev) return prev;
-        const updated = {
-          ...prev,
-          ...updates,
-          updatedAt: new Date().toISOString().slice(0, 10),
-        };
-        // Also update matching student record if current user is student
+      const prev = currentUserRef.current;
+      if (!prev) return null;
+
+      const updated = {
+        ...prev,
+        ...updates,
+        updatedAt: new Date().toISOString().slice(0, 10),
+      };
+
+      setCurrentUser(updated);
+
+      if (prev.role === 'student') {
         setStudents((sList) =>
-          sList.map((s) => (s.id === prev.id ? { ...s, ...updated } : s))
+          sList.map((s) =>
+            s.id === prev.id
+              ? {
+                  ...s,
+                  ...updated,
+                  year: updated.yearOrBatch || updated.year || s.year,
+                }
+              : s
+          )
         );
-        // Also update matching alumni record if current user is alumni
+      }
+
+      if (prev.role === 'alumni') {
         setAlumni((aList) =>
           aList.map((a) =>
             a.id === prev.id
               ? {
-                ...a,
-                ...updated,
-                role: updates.jobRole || a.role,
-                company: updates.company || a.company,
-              }
+                  ...a,
+                  ...updated,
+                  role: updates.jobRole || a.role,
+                  company: updates.company || a.company,
+                  graduationYear: updates.graduationYear || a.graduationYear,
+                }
               : a
           )
         );
-        return updated;
+      }
+
+      return updated;
+    },
+    [setCurrentUser, setStudents, setAlumni]
+  );
+
+  const uploadStudentResume = useCallback((studentId, file, onProgress) => {
+    return new Promise((resolve, reject) => {
+      const activeUser = currentUserRef.current;
+      if (!activeUser || activeUser.role === 'alumni' || activeUser.id !== studentId) {
+        reject(new Error('Unauthorized: only the logged-in student owner can upload a resume.'));
+        return;
+      }
+
+      const fileError = validateResumeFile(file);
+      if (fileError) {
+        reject(new Error(fileError));
+        return;
+      }
+
+      if (onProgress) onProgress(10);
+
+      const reader = new FileReader();
+      let progressTimer = null;
+
+      reader.onprogress = (event) => {
+        if (event.lengthComputable && onProgress) {
+          const pct = Math.min(85, Math.max(15, Math.round((event.loaded / event.total) * 85)));
+          onProgress(pct);
+        }
+      };
+
+      reader.onerror = () => {
+        if (progressTimer) window.clearInterval(progressTimer);
+        reject(new Error('Resume upload failed while reading the file. Please try again.'));
+      };
+
+      reader.onload = () => {
+        const result = reader.result;
+        if (typeof result !== 'string' || !result.startsWith('data:')) {
+          reject(new Error('Resume upload failed: invalid file encoding.'));
+          return;
+        }
+        let step = 85;
+        if (onProgress) onProgress(step);
+        progressTimer = window.setInterval(() => {
+          step = Math.min(100, step + 15);
+          if (onProgress) onProgress(step);
+          if (step >= 100) {
+            window.clearInterval(progressTimer);
+            resolve({
+              resumeUrl: result,
+              resumeName: file.name,
+              resumeSize: file.size,
+            });
+          }
+        }, 120);
+      };
+
+      reader.readAsDataURL(file);
+    });
+  }, []);
+
+  const updateStudentProfessionalLinks = useCallback(
+    (studentId, payload) => {
+      return new Promise((resolve, reject) => {
+        window.setTimeout(() => {
+          const activeUser = currentUserRef.current;
+          if (!activeUser) {
+            reject(new Error('Sign in required to update Professional Links.'));
+            return;
+          }
+          if (activeUser.role === 'alumni' || activeUser.id !== studentId) {
+            reject(
+              new Error('Forbidden: only the logged-in student owner can modify Professional Links.')
+            );
+            return;
+          }
+
+          const nextLinkedin = (payload?.linkedinUrl || '').trim();
+          const nextGithub =
+            payload?.githubUrl !== undefined
+              ? (payload.githubUrl || '').trim()
+              : (activeUser.githubUrl || '').trim();
+          const nextPortfolio = (payload?.portfolioUrl || '').trim();
+          const nextResumeUrl = (payload?.resumeUrl || '').trim();
+          const nextResumeName = nextResumeUrl ? (payload?.resumeName || 'Resume').trim() : '';
+          const nextResumeSize = nextResumeUrl ? Number(payload?.resumeSize || 0) : 0;
+
+          const linkedinError = validateLinkedInUrl(nextLinkedin);
+          if (linkedinError) {
+            reject(new Error(linkedinError));
+            return;
+          }
+
+          const githubError = validateGitHubUrl(nextGithub);
+          if (githubError) {
+            reject(new Error(githubError));
+            return;
+          }
+
+          const portfolioError = validatePortfolioUrl(nextPortfolio);
+          if (portfolioError) {
+            reject(new Error(portfolioError));
+            return;
+          }
+
+          if (
+            nextResumeUrl &&
+            !/^(https?:\/\/|data:application\/|blob:)/i.test(nextResumeUrl)
+          ) {
+            reject(new Error('Invalid resume file or URL format.'));
+            return;
+          }
+
+          if (nextResumeUrl && /^https?:\/\//i.test(nextResumeUrl)) {
+            const resumeUrlError = validateResumeUrl(nextResumeUrl);
+            if (resumeUrlError) {
+              reject(new Error(resumeUrlError));
+              return;
+            }
+          }
+
+          const updatedFields = {
+            linkedinUrl: nextLinkedin,
+            githubUrl: nextGithub,
+            portfolioUrl: nextPortfolio,
+            resumeUrl: nextResumeUrl,
+            resumeName: nextResumeName,
+            resumeSize: nextResumeSize,
+            updatedAt: new Date().toISOString().slice(0, 10),
+          };
+
+          const nextCurrentUser = { ...activeUser, ...updatedFields };
+          const nextStudents = (studentsRef.current || []).map((s) =>
+            s.id === studentId ? { ...s, ...updatedFields } : s
+          );
+
+          try {
+            window.localStorage.setItem('uc-current-user', JSON.stringify(nextCurrentUser));
+            window.localStorage.setItem('uc-students-v1', JSON.stringify(nextStudents));
+          } catch {
+            reject(
+              new Error(
+                'Failed to save changes: browser storage quota exceeded. Please try a smaller resume file.'
+              )
+            );
+            return;
+          }
+
+          setCurrentUser(nextCurrentUser);
+          setStudents(nextStudents);
+          resolve(updatedFields);
+        }, 220);
       });
     },
-    [setCurrentUser]
+    [setCurrentUser, setStudents]
   );
 
   const toggleTeammateStatus = useCallback((studentId) => {
@@ -222,7 +462,7 @@ export function AppDataProvider({ children }) {
       }
       return prev;
     });
-  }, [setCurrentUser]);
+  }, [setCurrentUser, setStudents]);
 
   const joinCommunity = useCallback((communityId) => {
     setCommunities((prev) =>
@@ -243,6 +483,33 @@ export function AppDataProvider({ children }) {
       )
     );
   }, []);
+
+  const fetchRecordById = useCallback((listRef, id, delayMs = 280) => {
+    return new Promise((resolve, reject) => {
+      window.setTimeout(() => {
+        try {
+          if (!id || typeof id !== 'string') {
+            resolve(null);
+            return;
+          }
+          const match = (listRef.current || []).find((item) => item.id === id) || null;
+          resolve(match);
+        } catch (err) {
+          reject(err);
+        }
+      }, delayMs);
+    });
+  }, []);
+
+  const fetchCommunityById = useCallback(
+    (communityId) => fetchRecordById(communitiesRef, communityId),
+    [fetchRecordById]
+  );
+
+  const fetchHackathonById = useCallback(
+    (hackathonId) => fetchRecordById(hackathonsRef, hackathonId),
+    [fetchRecordById]
+  );
 
   const addCommunityUpdate = useCallback(
     (updateInput) => {
@@ -367,7 +634,7 @@ export function AppDataProvider({ children }) {
       const newProject = {
         id: `proj-${Date.now()}`,
         title: projectInput.title.trim(),
-        domain: projectInput.domain,
+        domain: projectInput.domain.trim(),
         thumbnail: projectInput.thumbnail || null,
         summary: projectInput.summary.trim(),
         description: projectInput.description.trim(),
@@ -402,6 +669,9 @@ export function AppDataProvider({ children }) {
 
   const addQuestion = useCallback(
     (questionInput) => {
+      if (currentUser?.role === 'alumni') {
+        return null;
+      }
       const newQuestion = {
         id: `q-${Date.now()}`,
         title: questionInput.title.trim(),
@@ -609,6 +879,8 @@ export function AppDataProvider({ children }) {
       registerUser,
       logout,
       updateCurrentUserProfile,
+      uploadStudentResume,
+      updateStudentProfessionalLinks,
       alumni,
       students,
       addStudent,
@@ -616,6 +888,7 @@ export function AppDataProvider({ children }) {
       communities,
       joinCommunity,
       leaveCommunity,
+      fetchCommunityById,
       communityUpdates,
       addCommunityUpdate,
       likeCommunityUpdate,
@@ -630,6 +903,7 @@ export function AppDataProvider({ children }) {
       upvoteQuestion,
       addAnswer,
       hackathons,
+      fetchHackathonById,
       applications,
       submitHackathonApplication,
       updateApplicationStatus,
@@ -652,6 +926,8 @@ export function AppDataProvider({ children }) {
       registerUser,
       logout,
       updateCurrentUserProfile,
+      uploadStudentResume,
+      updateStudentProfessionalLinks,
       alumni,
       students,
       addStudent,
@@ -659,6 +935,7 @@ export function AppDataProvider({ children }) {
       communities,
       joinCommunity,
       leaveCommunity,
+      fetchCommunityById,
       communityUpdates,
       addCommunityUpdate,
       likeCommunityUpdate,
@@ -673,6 +950,7 @@ export function AppDataProvider({ children }) {
       upvoteQuestion,
       addAnswer,
       hackathons,
+      fetchHackathonById,
       applications,
       submitHackathonApplication,
       updateApplicationStatus,

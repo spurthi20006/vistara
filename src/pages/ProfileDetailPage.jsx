@@ -1,6 +1,7 @@
 import { useParams, Link } from 'react-router-dom';
 import { PageMeta } from '../components/PageMeta';
 import { CopyButton } from '../components/CopyButton';
+import { ProfessionalLinksSection } from '../components/ProfessionalLinksSection';
 import { useAppData } from '../context/AppDataContext';
 import { formatLastUpdated } from '../utils/dateFormat';
 import './ProfileDetailPage.css';
@@ -305,29 +306,44 @@ export function ProfileDetailPage({ kind }) {
             </section>
           )}
 
+          {kind === 'student' && (
+            <ProfessionalLinksSection
+              profile={person}
+              isOwner={Boolean(
+                currentUser && currentUser.role !== 'alumni' && currentUser.id === person.id
+              )}
+            />
+          )}
+
           <section aria-labelledby="links-heading">
             <h2 id="links-heading" className="section-subheading">
               Contact &amp; Verified Links
             </h2>
             <div className="profile-links-stack">
-              <div className="link-row">
-                <span>
-                  Email: <a href={`mailto:${person.email}`}>{person.email}</a>
-                </span>
-                <CopyButton text={person.email} label="Copy email address" />
-              </div>
-              <div className="link-row">
-                <a href={person.githubUrl} target="_blank" rel="noopener noreferrer">
-                  GitHub: {person.githubUrl}
-                </a>
-                <CopyButton text={person.githubUrl} label="Copy GitHub profile URL" />
-              </div>
-              <div className="link-row">
-                <a href={person.portfolioUrl} target="_blank" rel="noopener noreferrer">
-                  Portfolio: {person.portfolioUrl}
-                </a>
-                <CopyButton text={person.portfolioUrl} label="Copy portfolio URL" />
-              </div>
+              {person.email && (
+                <div className="link-row">
+                  <span>
+                    Email: <a href={`mailto:${person.email}`}>{person.email}</a>
+                  </span>
+                  <CopyButton text={person.email} label="Copy email address" />
+                </div>
+              )}
+              {kind === 'alumni' && person.githubUrl && (
+                <div className="link-row">
+                  <a href={person.githubUrl} target="_blank" rel="noopener noreferrer">
+                    GitHub: {person.githubUrl}
+                  </a>
+                  <CopyButton text={person.githubUrl} label="Copy GitHub profile URL" />
+                </div>
+              )}
+              {kind === 'alumni' && person.portfolioUrl && (
+                <div className="link-row">
+                  <a href={person.portfolioUrl} target="_blank" rel="noopener noreferrer">
+                    Portfolio: {person.portfolioUrl}
+                  </a>
+                  <CopyButton text={person.portfolioUrl} label="Copy portfolio URL" />
+                </div>
+              )}
             </div>
           </section>
 

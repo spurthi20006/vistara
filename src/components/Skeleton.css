@@ -82,6 +82,34 @@
   border-radius: var(--radius-pill);
 }
 
+.skeleton-detail-card {
+  gap: var(--space-4);
+  padding: var(--space-6);
+}
+
+.skeleton-banner {
+  width: 100%;
+  height: 200px;
+  border-radius: var(--radius-md);
+}
+
+.skeleton-detail-grid {
+  display: grid;
+  grid-template-columns: 1fr;
+  gap: var(--space-4);
+}
+
+@media (min-width: 640px) {
+  .skeleton-detail-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+.skeleton-detail-block {
+  height: 96px;
+  border-radius: var(--radius-md);
+}
+
 @keyframes skeleton-shimmer {
   0% {
     background-position: 200% 0;

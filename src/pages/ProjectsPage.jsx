@@ -10,7 +10,7 @@ import './ProjectsPage.css';
 
 const EMPTY_PROJECT_FORM = {
   title: '',
-  domain: 'Campus Utility',
+  domain: '',
   summary: '',
   description: '',
   techStack: '',
@@ -33,6 +33,7 @@ export function ProjectsPage() {
 
   const fieldRefs = {
     title: useRef(null),
+    domain: useRef(null),
     summary: useRef(null),
     description: useRef(null),
     techStack: useRef(null),
@@ -59,6 +60,9 @@ export function ProjectsPage() {
     const nextErrors = {};
     if (formData.title.trim().length < 3) {
       nextErrors.title = 'Enter a project title with at least 3 characters.';
+    }
+    if (formData.domain.trim().length < 2) {
+      nextErrors.domain = 'Enter a project domain (at least 2 characters).';
     }
     if (formData.summary.trim().length < 12) {
       nextErrors.summary = 'Provide a one-sentence summary (at least 12 characters).';
@@ -153,17 +157,25 @@ export function ProjectsPage() {
         description="Explore student-built campus software, IoT hardware, and AI tools with source repositories and live deployments."
       />
       <div className="container">
-        <div className="page-header-row">
-          <div className="page-header">
-            <h1 className="page-title">Student Projects</h1>
-            <p className="page-subtitle">
-              Open-source builds, hardware prototypes, and live campus utilities created by student
-              teams.
-            </p>
+        <h1 className="sr-only">Student Projects</h1>
+
+        <div className="filter-bar-toolbar">
+          <div className="filter-bar" role="group" aria-label="Filter projects by domain">
+            {domains.map((domain) => (
+              <button
+                key={domain}
+                type="button"
+                className={`btn btn-sm ${domainFilter === domain ? 'btn-primary' : 'btn-outline'}`}
+                onClick={() => setDomainFilter(domain)}
+                aria-pressed={domainFilter === domain}
+              >
+                {domain}
+              </button>
+            ))}
           </div>
           <button
             type="button"
-            className="btn btn-primary"
+            className="btn btn-primary btn-sm"
             onClick={() => {
               setShowPublishForm((prev) => !prev);
               setSubmitSuccess(null);
@@ -239,17 +251,22 @@ export function ProjectsPage() {
                     <label htmlFor="proj-domain" className="form-label">
                       Domain
                     </label>
-                    <select
+                    <input
+                      ref={fieldRefs.domain}
                       id="proj-domain"
-                      className="form-select"
+                      type="text"
+                      className={`form-input ${errors.domain ? 'input-invalid' : ''}`}
                       value={formData.domain}
                       onChange={(e) => setFormData({ ...formData, domain: e.target.value })}
-                    >
-                      <option value="Campus Utility">Campus Utility</option>
-                      <option value="IoT & Hardware">IoT &amp; Hardware</option>
-                      <option value="EdTech & AI">EdTech &amp; AI</option>
-                      <option value="Sustainability">Sustainability</option>
-                    </select>
+                      aria-invalid={Boolean(errors.domain)}
+                      aria-describedby={errors.domain ? 'proj-domain-err' : undefined}
+                      placeholder="e.g. Campus Utility, IoT & Hardware, EdTech & AI"
+                    />
+                    {errors.domain && (
+                      <span id="proj-domain-err" className="field-error">
+                        {errors.domain}
+                      </span>
+                    )}
                   </div>
                 </div>
 
@@ -416,20 +433,6 @@ export function ProjectsPage() {
             )}
           </section>
         )}
-
-        <div className="filter-bar" role="group" aria-label="Filter projects by domain">
-          {domains.map((domain) => (
-            <button
-              key={domain}
-              type="button"
-              className={`btn btn-sm ${domainFilter === domain ? 'btn-primary' : 'btn-outline'}`}
-              onClick={() => setDomainFilter(domain)}
-              aria-pressed={domainFilter === domain}
-            >
-              {domain}
-            </button>
-          ))}
-        </div>
 
         {isLoading ? (
           <div className="card-grid" role="status" aria-label="Loading projects">

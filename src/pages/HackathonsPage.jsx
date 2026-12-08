@@ -1,8 +1,7 @@
 import { useState, useRef } from 'react';
-import { Link } from 'react-router-dom';
+import { useSearchParams } from 'react-router-dom';
 import { PageMeta } from '../components/PageMeta';
 import { ConfirmModal } from '../components/ConfirmModal';
-import { HackathonTeamMatcher } from '../components/HackathonTeamMatcher';
 import { useAppData } from '../context/AppDataContext';
 import { useToast } from '../hooks/useToast';
 import './HackathonsPage.css';
@@ -16,12 +15,16 @@ export function HackathonsPage() {
     currentUser,
   } = useAppData();
   const { showToast } = useToast();
+  const [searchParams, setSearchParams] = useSearchParams();
 
-  const [selectedHackathonId, setSelectedHackathonId] = useState(hackathons[0].id);
+  const paramHackathonId = searchParams.get('hackathon');
+  const selectedHackathon =
+    hackathons.find((h) => h.id === paramHackathonId) || hackathons[0];
+
   const [teamName, setTeamName] = useState('');
   const [leadName, setLeadName] = useState(currentUser ? currentUser.name : '');
   const [leadEmail, setLeadEmail] = useState(currentUser ? currentUser.email : '');
-  const [track, setTrack] = useState(hackathons[0].tracks[0]);
+  const [track, setTrack] = useState(selectedHackathon.tracks[0]);
   const [memberCount, setMemberCount] = useState('3');
   const [pitch, setPitch] = useState('');
   const [errors, setErrors] = useState({});
@@ -36,11 +39,10 @@ export function HackathonsPage() {
     pitch: useRef(null),
   };
 
-  const selectedHackathon =
-    hackathons.find((h) => h.id === selectedHackathonId) || hackathons[0];
-
   const handleSelectHackathon = (hackathon) => {
-    setSelectedHackathonId(hackathon.id);
+    const next = new URLSearchParams(searchParams);
+    next.set('hackathon', hackathon.id);
+    setSearchParams(next, { replace: true });
     setTrack(hackathon.tracks[0]);
     setSubmittedApp(null);
   };
@@ -137,56 +139,7 @@ export function HackathonsPage() {
         description="Apply with your student team to upcoming University Connect hackathons and review coordinator application statuses."
       />
       <div className="container hackathons-layout">
-        <div className="page-header">
-          <h1 className="page-title">Campus Hackathons</h1>
-          <p className="page-subtitle">
-            Collaborate in 48-hour sprints mentored by alumni engineers and designers.
-          </p>
-        </div>
-
-        <div className="card-grid">
-          {hackathons.map((hack) => {
-            const isSelected = hack.id === selectedHackathonId;
-            return (
-              <article
-                key={hack.id}
-                className={`card card-interactive ${isSelected ? 'hackathon-selected' : ''}`}
-              >
-                <span className="tag">{hack.date}</span>
-                <h2 className="card-heading">{hack.title}</h2>
-                <p className="card-muted">{hack.description}</p>
-                <p className="hackathon-meta">
-                  <strong>Venue:</strong> {hack.mode}
-                  <br />
-                  <strong>Awards:</strong> {hack.prizePool}
-                </p>
-                <div className="tag-list">
-                  {hack.tracks.map((item) => (
-                    <span key={item} className="tag">
-                      {item}
-                    </span>
-                  ))}
-                </div>
-                <div className="card-actions-row">
-                  <button
-                    type="button"
-                    className={`btn btn-sm ${isSelected ? 'btn-primary' : 'btn-outline'}`}
-                    onClick={() => handleSelectHackathon(hack)}
-                  >
-                    {isSelected ? 'Selected for Application' : 'Apply to This Track'}
-                  </button>
-                </div>
-              </article>
-            );
-          })}
-        </div>
-
-        {/* Dynamic Hackathon Team Matcher & Skill Gap Analyzer */}
-        <HackathonTeamMatcher
-          onAddMemberToApplication={(student) => {
-            setMemberCount((prev) => String(Math.min(4, Number(prev || 1) + 1)));
-          }}
-        />
+        <h1 className="sr-only">Campus Hackathons</h1>
 
         <section className="card hackathon-form-card" aria-labelledby="apply-hackathon-heading">
           <h2 id="apply-hackathon-heading">
@@ -219,6 +172,28 @@ export function HackathonsPage() {
                   </ul>
                 </div>
               )}
+
+              <div className="form-field">
+                <label htmlFor="hack-event" className="form-label">
+                  Hackathon Event
+                </label>
+                <select
+                  id="hack-event"
+                  className="form-select"
+                  value={selectedHackathon.id}
+                  onChange={(e) => {
+                    const nextHack =
+                      hackathons.find((h) => h.id === e.target.value) || hackathons[0];
+                    handleSelectHackathon(nextHack);
+                  }}
+                >
+                  {hackathons.map((h) => (
+                    <option key={h.id} value={h.id}>
+                      {h.title} ({h.date})
+                    </option>
+                  ))}
+                </select>
+              </div>
 
               <div className="two-col-grid">
                 <div className="form-field">

@@ -27,6 +27,8 @@ export function HomePage() {
 
   const [activeTab, setActiveTab] = useState('all');
   const [searchQuery, setSearchQuery] = useState('');
+  const isAlumni = currentUser?.role === 'alumni';
+  const effectiveTab = isAlumni && activeTab === 'communities' ? 'all' : activeTab;
   const [likedUpdates, setLikedUpdates] = useState(new Set());
   const [likedAlumniPosts, setLikedAlumniPosts] = useState(new Set());
   const [upvotedQuestions, setUpvotedQuestions] = useState(new Set());
@@ -105,23 +107,25 @@ export function HomePage() {
       targetUrl: `/projects/${proj.id}`,
     }));
 
-    const communityItems = (communityUpdates || []).map((cupd) => ({
-      id: `feed-comm-${cupd.id}`,
-      originalId: cupd.id,
-      feedType: 'community',
-      badgeLabel: 'Community Update',
-      author: cupd.author,
-      authorRole: `${cupd.communityName} · ${cupd.authorRole}`,
-      title: cupd.title,
-      summary: cupd.content,
-      date: cupd.createdAt || '2026-11-20',
-      primaryTag: cupd.category,
-      tags: [cupd.communityName],
-      schedule: cupd.schedule,
-      likesCount: cupd.likesCount,
-      commentsCount: cupd.commentsCount,
-      targetUrl: '/communities',
-    }));
+    const communityItems = isAlumni
+      ? []
+      : (communityUpdates || []).map((cupd) => ({
+          id: `feed-comm-${cupd.id}`,
+          originalId: cupd.id,
+          feedType: 'community',
+          badgeLabel: 'Community Update',
+          author: cupd.author,
+          authorRole: `${cupd.communityName} · ${cupd.authorRole}`,
+          title: cupd.title,
+          summary: cupd.content,
+          date: cupd.createdAt || '2026-11-20',
+          primaryTag: cupd.category,
+          tags: [cupd.communityName],
+          schedule: cupd.schedule,
+          likesCount: cupd.likesCount,
+          commentsCount: cupd.commentsCount,
+          targetUrl: '/communities',
+        }));
 
     const alumniItems = (alumniPosts || []).map((apost) => ({
       id: `feed-alumni-${apost.id}`,
@@ -166,19 +170,19 @@ export function HomePage() {
     return [...projectItems, ...communityItems, ...alumniItems, ...questionItems].sort((a, b) =>
       b.date.localeCompare(a.date)
     );
-  }, [projects, communityUpdates, alumniPosts, questions]);
+  }, [projects, communityUpdates, alumniPosts, questions, isAlumni]);
 
   // Filtered by active tab and search query
   const filteredFeed = useMemo(() => {
     let items = allFeedItems;
 
-    if (activeTab === 'alumni') {
+    if (effectiveTab === 'alumni') {
       items = items.filter((item) => item.feedType === 'alumni');
-    } else if (activeTab === 'projects') {
+    } else if (effectiveTab === 'projects') {
       items = items.filter((item) => item.feedType === 'project');
-    } else if (activeTab === 'communities') {
+    } else if (effectiveTab === 'communities') {
       items = items.filter((item) => item.feedType === 'community');
-    } else if (activeTab === 'posts') {
+    } else if (effectiveTab === 'posts') {
       items = items.filter((item) => item.feedType === 'post');
     }
 
@@ -193,7 +197,7 @@ export function HomePage() {
         item.primaryTag.toLowerCase().includes(q) ||
         item.tags.some((t) => t.toLowerCase().includes(q))
     );
-  }, [allFeedItems, activeTab, searchQuery]);
+  }, [allFeedItems, effectiveTab, searchQuery]);
 
   const handleLikeUpdate = (updateId) => {
     if (likedUpdates.has(updateId)) return;
@@ -326,8 +330,8 @@ export function HomePage() {
               <button
                 type="button"
                 role="tab"
-                aria-selected={activeTab === 'all'}
-                className={`feed-tab-btn ${activeTab === 'all' ? 'active' : ''}`}
+                aria-selected={effectiveTab === 'all'}
+                className={`feed-tab-btn ${effectiveTab === 'all' ? 'active' : ''}`}
                 onClick={() => setActiveTab('all')}
               >
                 All Feed <span className="tab-badge">{allFeedItems.length}</span>
@@ -335,8 +339,8 @@ export function HomePage() {
               <button
                 type="button"
                 role="tab"
-                aria-selected={activeTab === 'alumni'}
-                className={`feed-tab-btn ${activeTab === 'alumni' ? 'active' : ''}`}
+                aria-selected={effectiveTab === 'alumni'}
+                className={`feed-tab-btn ${effectiveTab === 'alumni' ? 'active' : ''}`}
                 onClick={() => setActiveTab('alumni')}
               >
                 🎓 Alumni Posts{' '}
@@ -347,8 +351,8 @@ export function HomePage() {
               <button
                 type="button"
                 role="tab"
-                aria-selected={activeTab === 'projects'}
-                className={`feed-tab-btn ${activeTab === 'projects' ? 'active' : ''}`}
+                aria-selected={effectiveTab === 'projects'}
+                className={`feed-tab-btn ${effectiveTab === 'projects' ? 'active' : ''}`}
                 onClick={() => setActiveTab('projects')}
               >
                 🚀 New Projects{' '}
@@ -356,23 +360,25 @@ export function HomePage() {
                   {allFeedItems.filter((i) => i.feedType === 'project').length}
                 </span>
               </button>
+              {!isAlumni && (
+                <button
+                  type="button"
+                  role="tab"
+                  aria-selected={effectiveTab === 'communities'}
+                  className={`feed-tab-btn ${effectiveTab === 'communities' ? 'active' : ''}`}
+                  onClick={() => setActiveTab('communities')}
+                >
+                  📢 Community Updates{' '}
+                  <span className="tab-badge">
+                    {allFeedItems.filter((i) => i.feedType === 'community').length}
+                  </span>
+                </button>
+              )}
               <button
                 type="button"
                 role="tab"
-                aria-selected={activeTab === 'communities'}
-                className={`feed-tab-btn ${activeTab === 'communities' ? 'active' : ''}`}
-                onClick={() => setActiveTab('communities')}
-              >
-                📢 Community Updates{' '}
-                <span className="tab-badge">
-                  {allFeedItems.filter((i) => i.feedType === 'community').length}
-                </span>
-              </button>
-              <button
-                type="button"
-                role="tab"
-                aria-selected={activeTab === 'posts'}
-                className={`feed-tab-btn ${activeTab === 'posts' ? 'active' : ''}`}
+                aria-selected={effectiveTab === 'posts'}
+                className={`feed-tab-btn ${effectiveTab === 'posts' ? 'active' : ''}`}
                 onClick={() => setActiveTab('posts')}
               >
                 💬 Q&amp;A Posts{' '}

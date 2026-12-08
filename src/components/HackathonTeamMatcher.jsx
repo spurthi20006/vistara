@@ -1,5 +1,5 @@
 import { useState, useMemo } from 'react';
-import { Link } from 'react-router-dom';
+import { Link, useSearchParams } from 'react-router-dom';
 import { useAppData } from '../context/AppDataContext';
 import { useToast } from '../hooks/useToast';
 import './HackathonTeamMatcher.css';
@@ -26,7 +26,17 @@ export function HackathonTeamMatcher({ onAddMemberToApplication }) {
     return [];
   });
 
-  const [activeTrack, setActiveTrack] = useState('All');
+  const [searchParams, setSearchParams] = useSearchParams();
+  const activeTrack = searchParams.get('track') || 'All';
+  const setActiveTrack = (tr) => {
+    const next = new URLSearchParams(searchParams);
+    if (tr === 'All') {
+      next.delete('track');
+    } else {
+      next.set('track', tr);
+    }
+    setSearchParams(next, { replace: true });
+  };
   const [invitedStudentIds, setInvitedStudentIds] = useState([]);
 
   // Available students who are actively looking for teammates

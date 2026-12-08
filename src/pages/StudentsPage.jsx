@@ -166,23 +166,7 @@ export function StudentsPage() {
         description="Meet active University Connect students collaborating across software engineering, AI research, embedded hardware, and product design."
       />
       <div className="container">
-        <div className="page-header-row">
-          <div className="page-header">
-            <h1 className="page-title">Student Profiles</h1>
-            <p className="page-subtitle">
-              Find teammates for hackathons, capstone projects, and peer study groups across campus
-              departments.
-            </p>
-          </div>
-          <button
-            type="button"
-            className="btn btn-primary btn-sm btn-add-profile"
-            onClick={() => setIsAddStudentOpen(true)}
-            aria-label="Add new student profile"
-          >
-            + Add Student Profile
-          </button>
-        </div>
+        <h1 className="sr-only">Student Profiles</h1>
 
         <div className="filter-bar">
           <div className="filter-control">
@@ -233,6 +217,14 @@ export function StudentsPage() {
               ))}
             </select>
           </div>
+          <button
+            type="button"
+            className="btn btn-primary btn-sm btn-add-profile filter-bar-action"
+            onClick={() => setIsAddStudentOpen(true)}
+            aria-label="Add new student profile"
+          >
+            + Add Student Profile
+          </button>
         </div>
 
         {isLoading ? (

@@ -1,9 +1,14 @@
 .filter-control {
-  flex: 1 1 220px;
+  flex: 1 1 200px;
   display: flex;
   flex-direction: column;
   gap: var(--space-1);
   min-width: 0;
+}
+
+.filter-bar-action {
+  align-self: flex-end;
+  flex-shrink: 0;
 }
 
 .profile-card-head {

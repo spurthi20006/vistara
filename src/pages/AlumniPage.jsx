@@ -171,23 +171,7 @@ export function AlumniPage() {
         description="Connect with University Connect alumni working across engineering, VLSI, product design, and machine learning research."
       />
       <div className="container">
-        <div className="page-header-row">
-          <div className="page-header">
-            <h1 className="page-title">Alumni Directory</h1>
-            <p className="page-subtitle">
-              Browse verified graduates offering system design reviews, portfolio critiques, and
-              internship advice.
-            </p>
-          </div>
-          <button
-            type="button"
-            className="btn btn-primary btn-sm btn-add-profile"
-            onClick={() => setIsAddAlumniOpen(true)}
-            aria-label="Add new alumni profile"
-          >
-            + Add Alumni Profile
-          </button>
-        </div>
+        <h1 className="sr-only">Alumni Directory</h1>
 
         <div className="filter-bar">
           <div className="filter-control">
@@ -221,6 +205,14 @@ export function AlumniPage() {
               ))}
             </select>
           </div>
+          <button
+            type="button"
+            className="btn btn-primary btn-sm btn-add-profile filter-bar-action"
+            onClick={() => setIsAddAlumniOpen(true)}
+            aria-label="Add new alumni profile"
+          >
+            + Add Alumni Profile
+          </button>
         </div>
 
         {isLoading ? (

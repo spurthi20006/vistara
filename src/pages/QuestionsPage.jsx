@@ -6,8 +6,9 @@ import { useToast } from '../hooks/useToast';
 import './QuestionsPage.css';
 
 export function QuestionsPage() {
-  const { questions, addQuestion, upvoteQuestion, addAnswer } = useAppData();
+  const { currentUser, questions, addQuestion, upvoteQuestion, addAnswer } = useAppData();
   const { showToast } = useToast();
+  const isAlumni = currentUser?.role === 'alumni';
 
   const [isLoading, setIsLoading] = useState(true);
   const [selectedTag, setSelectedTag] = useState('All');
@@ -37,6 +38,7 @@ export function QuestionsPage() {
 
   const handleQuestionSubmit = (event) => {
     event.preventDefault();
+    if (isAlumni) return;
     const nextErrors = {};
     if (formData.title.trim().length < 10) {
       nextErrors.title = 'Question title must be at least 10 characters.';
@@ -106,113 +108,109 @@ export function QuestionsPage() {
         description="Ask career, internship, research, and technical questions answered by University Connect alumni and senior students."
       />
       <div className="container questions-layout">
-        <div className="page-header">
-          <h1 className="page-title">Campus Q&amp;A Forum</h1>
-          <p className="page-subtitle">
-            Get practical advice on internships, accessibility, research capstones, and campus
-            projects.
-          </p>
-        </div>
+        <h1 className="sr-only">Campus Q&amp;A Forum</h1>
 
-        <section className="card ask-question-card" aria-labelledby="ask-question-heading">
-          <h2 id="ask-question-heading">Ask the Community</h2>
-          {questionPosted ? (
-            <div className="form-success-card" role="status">
-              <h3>Question Published</h3>
-              <p>
-                &ldquo;{questionPosted.title}&rdquo; is now open for student and alumni replies.
-              </p>
-              <button
-                type="button"
-                className="btn btn-primary"
-                onClick={() => setQuestionPosted(null)}
-              >
-                Ask Another Question
-              </button>
-            </div>
-          ) : (
-            <form className="form-stack" onSubmit={handleQuestionSubmit} noValidate>
-              {errorEntries.length > 0 && (
-                <div className="error-summary" role="alert">
-                  <h3>Please resolve {errorEntries.length} error(s):</h3>
-                  <ul>
-                    {errorEntries.map(([key, msg]) => (
-                      <li key={key}>{msg}</li>
-                    ))}
-                  </ul>
+        {!isAlumni && (
+          <section className="card ask-question-card" aria-labelledby="ask-question-heading">
+            <h2 id="ask-question-heading">Ask the Community</h2>
+            {questionPosted ? (
+              <div className="form-success-card" role="status">
+                <h3>Question Published</h3>
+                <p>
+                  &ldquo;{questionPosted.title}&rdquo; is now open for student and alumni replies.
+                </p>
+                <button
+                  type="button"
+                  className="btn btn-primary"
+                  onClick={() => setQuestionPosted(null)}
+                >
+                  Ask Another Question
+                </button>
+              </div>
+            ) : (
+              <form className="form-stack" onSubmit={handleQuestionSubmit} noValidate>
+                {errorEntries.length > 0 && (
+                  <div className="error-summary" role="alert">
+                    <h3>Please resolve {errorEntries.length} error(s):</h3>
+                    <ul>
+                      {errorEntries.map(([key, msg]) => (
+                        <li key={key}>{msg}</li>
+                      ))}
+                    </ul>
+                  </div>
+                )}
+
+                <div className="two-col-grid">
+                  <div className="form-field">
+                    <label htmlFor="q-title" className="form-label">
+                      Question Title
+                    </label>
+                    <input
+                      ref={titleRef}
+                      id="q-title"
+                      type="text"
+                      className={`form-input ${formErrors.title ? 'input-invalid' : ''}`}
+                      value={formData.title}
+                      onChange={(e) => setFormData({ ...formData, title: e.target.value })}
+                      aria-invalid={Boolean(formErrors.title)}
+                      aria-describedby={formErrors.title ? 'q-title-err' : undefined}
+                      placeholder="How do alumni evaluate open-source contributions?"
+                    />
+                    {formErrors.title && (
+                      <span id="q-title-err" className="field-error">
+                        {formErrors.title}
+                      </span>
+                    )}
+                  </div>
+
+                  <div className="form-field">
+                    <label htmlFor="q-tag" className="form-label">
+                      Topic Tag
+                    </label>
+                    <select
+                      id="q-tag"
+                      className="form-select"
+                      value={formData.tag}
+                      onChange={(e) => setFormData({ ...formData, tag: e.target.value })}
+                    >
+                      <option value="Internships">Internships</option>
+                      <option value="Accessibility">Accessibility</option>
+                      <option value="Research">Research</option>
+                      <option value="Campus Life">Campus Life</option>
+                    </select>
+                  </div>
                 </div>
-              )}
 
-              <div className="two-col-grid">
                 <div className="form-field">
-                  <label htmlFor="q-title" className="form-label">
-                    Question Title
+                  <label htmlFor="q-body" className="form-label">
+                    Details &amp; Context
                   </label>
-                  <input
-                    ref={titleRef}
-                    id="q-title"
-                    type="text"
-                    className={`form-input ${formErrors.title ? 'input-invalid' : ''}`}
-                    value={formData.title}
-                    onChange={(e) => setFormData({ ...formData, title: e.target.value })}
-                    aria-invalid={Boolean(formErrors.title)}
-                    aria-describedby={formErrors.title ? 'q-title-err' : undefined}
-                    placeholder="How do alumni evaluate open-source contributions?"
+                  <textarea
+                    ref={bodyRef}
+                    id="q-body"
+                    className={`form-textarea ${formErrors.body ? 'input-invalid' : ''}`}
+                    value={formData.body}
+                    onChange={(e) => setFormData({ ...formData, body: e.target.value })}
+                    aria-invalid={Boolean(formErrors.body)}
+                    aria-describedby={formErrors.body ? 'q-body-err' : undefined}
+                    placeholder="Share what you have already tried or the course/project context..."
                   />
-                  {formErrors.title && (
-                    <span id="q-title-err" className="field-error">
-                      {formErrors.title}
+                  {formErrors.body && (
+                    <span id="q-body-err" className="field-error">
+                      {formErrors.body}
                     </span>
                   )}
                 </div>
 
-                <div className="form-field">
-                  <label htmlFor="q-tag" className="form-label">
-                    Topic Tag
-                  </label>
-                  <select
-                    id="q-tag"
-                    className="form-select"
-                    value={formData.tag}
-                    onChange={(e) => setFormData({ ...formData, tag: e.target.value })}
-                  >
-                    <option value="Internships">Internships</option>
-                    <option value="Accessibility">Accessibility</option>
-                    <option value="Research">Research</option>
-                    <option value="Campus Life">Campus Life</option>
-                  </select>
+                <div>
+                  <button type="submit" className="btn btn-primary">
+                    Post Question
+                  </button>
                 </div>
-              </div>
-
-              <div className="form-field">
-                <label htmlFor="q-body" className="form-label">
-                  Details &amp; Context
-                </label>
-                <textarea
-                  ref={bodyRef}
-                  id="q-body"
-                  className={`form-textarea ${formErrors.body ? 'input-invalid' : ''}`}
-                  value={formData.body}
-                  onChange={(e) => setFormData({ ...formData, body: e.target.value })}
-                  aria-invalid={Boolean(formErrors.body)}
-                  aria-describedby={formErrors.body ? 'q-body-err' : undefined}
-                  placeholder="Share what you have already tried or the course/project context..."
-                />
-                {formErrors.body && (
-                  <span id="q-body-err" className="field-error">
-                    {formErrors.body}
-                  </span>
-                )}
-              </div>
-
-              <div>
-                <button type="submit" className="btn btn-primary">
-                  Post Question
-                </button>
-              </div>
-            </form>
-          )}
-        </section>
+              </form>
+            )}
+          </section>
+        )}
 
         <div className="filter-bar" role="group" aria-label="Filter questions by topic">
           {tags.map((tag) => (

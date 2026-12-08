@@ -1,10 +1,19 @@
-import { useState, useRef } from 'react';
+import { useState, useRef, useEffect } from 'react';
 import { Link } from 'react-router-dom';
 import { PageMeta } from '../components/PageMeta';
 import { CopyButton } from '../components/CopyButton';
+import { ProfessionalLinksSection } from '../components/ProfessionalLinksSection';
 import { useAppData } from '../context/AppDataContext';
 import { useToast } from '../hooks/useToast';
 import { formatLastUpdated } from '../utils/dateFormat';
+import {
+  validateLinkedInUrl,
+  validateGitHubUrl,
+  validatePortfolioUrl,
+  validateResumeUrl,
+  validateResumeFile,
+  formatFileSize,
+} from '../utils/professionalLinks';
 import { CAMPUS_BRANCHES, TOTAL_CAMPUS_BRANCHES } from '../data/mockData';
 import './ProfileDetailPage.css';
 
@@ -17,52 +26,98 @@ const AVATAR_PRESETS = [
   'https://images.unsplash.com/photo-1539571696357-5a69c17a67c6?auto=format&fit=crop&w=256&h=256&q=80',
 ];
 
+const STUDENT_YEAR_OPTIONS = [
+  '1st Year B.E',
+  '2nd Year B.E',
+  '3rd Year B.E',
+  '4th Year B.E',
+  'M.Tech',
+  'Ph.D.',
+];
+
+const HACKATHON_TRACK_OPTIONS = [
+  'Campus Sustainability',
+  'Accessible EdTech',
+  'Smart Hardware',
+  'Open Innovation',
+];
+
+function buildFormFromUser(user) {
+  const alumniRole = user?.role === 'alumni';
+  return {
+    name: user?.name || '',
+    email: user?.email || '',
+    avatar:
+      user?.avatar ||
+      (alumniRole ? '/images/avatar-1.webp' : '/images/avatar-5.webp'),
+    jobRole: user?.jobRole || (alumniRole ? 'Senior Backend Engineer' : ''),
+    company: user?.company || (alumniRole ? 'Razorpay' : ''),
+    location: user?.location || '',
+    graduationYear:
+      user?.graduationYear !== undefined && user?.graduationYear !== null
+        ? String(user.graduationYear)
+        : '',
+    yearOrBatch:
+      user?.yearOrBatch ||
+      user?.year ||
+      (user?.graduationYear ? `Class of ${user.graduationYear}` : ''),
+    usn:
+      user?.usn ||
+      (user?.id === 'stu-kabir-sharma'
+        ? '1IP22CS042'
+        : user?.id === 'alm-aarav-mehta'
+        ? '1IP16CS014'
+        : ''),
+    department: user?.department || '',
+    githubUrl: user?.githubUrl || '',
+    linkedinUrl: user?.linkedinUrl || '',
+    portfolioUrl: user?.portfolioUrl || '',
+    resumeUrl: user?.resumeUrl || '',
+    resumeName: user?.resumeName || '',
+    resumeSize: Number(user?.resumeSize || 0),
+    interestsText: Array.isArray(user?.interests) ? user.interests.join(', ') : '',
+    mentorshipTopicsText: Array.isArray(user?.mentorshipTopics)
+      ? user.mentorshipTopics.join(', ')
+      : '',
+    lookingForTeam: Boolean(user?.lookingForTeam),
+    preferredTrack: user?.preferredTrack || 'Campus Sustainability',
+    bio: user?.bio || '',
+  };
+}
+
 export function MyProfilePage() {
-  const { currentUser, updateCurrentUserProfile, alumniPosts, addAlumniPost } = useAppData();
+  const {
+    currentUser,
+    updateCurrentUserProfile,
+    uploadStudentResume,
+    alumniPosts,
+    addAlumniPost,
+  } = useAppData();
   const { showToast } = useToast();
 
   const isAlumni = currentUser?.role === 'alumni';
 
-  const [formState, setFormState] = useState(() => ({
-    name: currentUser?.name || '',
-    email: currentUser?.email || '',
-    avatar:
-      currentUser?.avatar ||
-      (isAlumni ? AVATAR_PRESETS[1] : AVATAR_PRESETS[0]),
-    jobRole: currentUser?.jobRole || (isAlumni ? 'Senior Backend Engineer' : ''),
-    company: currentUser?.company || (isAlumni ? 'Razorpay' : ''),
-    usn:
-      currentUser?.usn ||
-      (currentUser?.id === 'stu-kabir-sharma'
-        ? '1IP22CS042'
-        : currentUser?.id === 'alm-aarav-mehta'
-        ? '1IP16CS014'
-        : ''),
-    department: currentUser?.department || '',
-    githubUrl: currentUser?.githubUrl || '',
-    portfolioUrl: currentUser?.portfolioUrl || '',
-    skillsText: currentUser?.skills ? currentUser.skills.join(', ') : '',
-    bio: currentUser?.bio || '',
-  }));
+  const [isEditing, setIsEditing] = useState(false);
+  const [formState, setFormState] = useState(() => buildFormFromUser(currentUser));
+  const [resumeInputMode, setResumeInputMode] = useState(() =>
+    /^https?:\/\//i.test(currentUser?.resumeUrl || '') ? 'url' : 'file'
+  );
+  const [resumeUploadError, setResumeUploadError] = useState('');
+  const [resumeUploading, setResumeUploading] = useState(false);
+  const resumeFileInputRef = useRef(null);
   const [errors, setErrors] = useState({});
-  const [savedSuccess, setSavedSuccess] = useState(false);
   const [showAvatarPicker, setShowAvatarPicker] = useState(false);
+  const [isLoadingLinks, setIsLoadingLinks] = useState(true);
 
-  // Interactive Skills list state (matches user screenshot pill layout)
-  const [skillsList, setSkillsList] = useState(() => {
-    if (Array.isArray(currentUser?.skills) && currentUser.skills.length > 0) {
-      return currentUser.skills;
-    }
-    return isAlumni
-      ? ['java', 'spring boot', 'redis', 'system design']
-      : ['java', 'spring boot', 'redis', 'react', 'node.js'];
-  });
+  const [skillsList, setSkillsList] = useState(() =>
+    Array.isArray(currentUser?.skills) ? currentUser.skills : []
+  );
   const [skillInput, setSkillInput] = useState('');
 
-  // Student: Certificates & Experience state
-  const [certificates, setCertificates] = useState(() => {
-    return Array.isArray(currentUser?.certificates) ? currentUser.certificates : [];
-  });
+  // Student: Certificates & Experience draft state
+  const [certificates, setCertificates] = useState(() =>
+    Array.isArray(currentUser?.certificates) ? currentUser.certificates : []
+  );
   const [showAddCert, setShowAddCert] = useState(false);
   const [newCert, setNewCert] = useState({
     title: '',
@@ -71,9 +126,9 @@ export function MyProfilePage() {
     issueDate: '',
   });
 
-  const [experiences, setExperiences] = useState(() => {
-    return Array.isArray(currentUser?.experiences) ? currentUser.experiences : [];
-  });
+  const [experiences, setExperiences] = useState(() =>
+    Array.isArray(currentUser?.experiences) ? currentUser.experiences : []
+  );
   const [showAddExp, setShowAddExp] = useState(false);
   const [newExp, setNewExp] = useState({
     role: '',
@@ -95,20 +150,37 @@ export function MyProfilePage() {
     fileAttachment: null,
   });
 
-  const myAlumniPosts = (alumniPosts || []).filter(
-    (p) => p.authorId === currentUser?.id || p.author === currentUser?.name
-  );
-
   const refs = {
     name: useRef(null),
     email: useRef(null),
     jobRole: useRef(null),
     company: useRef(null),
     usn: useRef(null),
+    linkedinUrl: useRef(null),
     githubUrl: useRef(null),
     portfolioUrl: useRef(null),
+    resumeUrl: useRef(null),
     bio: useRef(null),
   };
+
+  useEffect(() => {
+    const timer = window.setTimeout(() => setIsLoadingLinks(false), 220);
+    return () => window.clearTimeout(timer);
+  }, []);
+
+  // Keep draft synchronized with currentUser when not actively editing
+  useEffect(() => {
+    if (!isEditing && currentUser) {
+      setFormState(buildFormFromUser(currentUser));
+      setSkillsList(Array.isArray(currentUser.skills) ? currentUser.skills : []);
+      setCertificates(
+        Array.isArray(currentUser.certificates) ? currentUser.certificates : []
+      );
+      setExperiences(
+        Array.isArray(currentUser.experiences) ? currentUser.experiences : []
+      );
+    }
+  }, [currentUser, isEditing]);
 
   if (!currentUser) {
     return (
@@ -121,7 +193,7 @@ export function MyProfilePage() {
           <div className="card">
             <h1>Sign in to view your profile</h1>
             <p className="card-muted">
-              Sign in with your student or alumni account to update your skills, bio, and portfolio links.
+              Sign in with your student or alumni account to view and edit your profile details.
             </p>
             <div className="card-actions-row">
               <Link to="/login" className="btn btn-primary">
@@ -137,33 +209,74 @@ export function MyProfilePage() {
     );
   }
 
+  const myAlumniPosts = (alumniPosts || []).filter(
+    (p) => p.authorId === currentUser.id || p.author === currentUser.name
+  );
+
+  const handleEnterEditMode = () => {
+    setFormState(buildFormFromUser(currentUser));
+    setSkillsList(Array.isArray(currentUser.skills) ? currentUser.skills : []);
+    setCertificates(
+      Array.isArray(currentUser.certificates) ? currentUser.certificates : []
+    );
+    setExperiences(
+      Array.isArray(currentUser.experiences) ? currentUser.experiences : []
+    );
+    setSkillInput('');
+    setShowAddCert(false);
+    setShowAddExp(false);
+    setShowAvatarPicker(false);
+    setResumeInputMode(/^https?:\/\//i.test(currentUser.resumeUrl || '') ? 'url' : 'file');
+    setResumeUploadError('');
+    setResumeUploading(false);
+    setErrors({});
+    setIsEditing(true);
+  };
+
+  const handleCancelEdit = () => {
+    setFormState(buildFormFromUser(currentUser));
+    setSkillsList(Array.isArray(currentUser.skills) ? currentUser.skills : []);
+    setCertificates(
+      Array.isArray(currentUser.certificates) ? currentUser.certificates : []
+    );
+    setExperiences(
+      Array.isArray(currentUser.experiences) ? currentUser.experiences : []
+    );
+    setSkillInput('');
+    setShowAddCert(false);
+    setShowAddExp(false);
+    setShowAvatarPicker(false);
+    setResumeInputMode(/^https?:\/\//i.test(currentUser.resumeUrl || '') ? 'url' : 'file');
+    setResumeUploadError('');
+    setResumeUploading(false);
+    setErrors({});
+    setIsEditing(false);
+  };
+
   const validateProfile = () => {
     const nextErrors = {};
 
     if (isAlumni) {
-      // Mandatory for alumni: Job Role & Company
       if (!formState.jobRole.trim()) {
         nextErrors.jobRole = 'Job role is mandatory for alumni mentors.';
       }
       if (!formState.company.trim()) {
         nextErrors.company = 'Company is mandatory for alumni mentors.';
       }
-
-      // All other fields are optional for alumni:
+      if (formState.name.trim() && formState.name.trim().length < 2) {
+        nextErrors.name = 'Enter your full name (at least 2 characters).';
+      }
       if (formState.email.trim() && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(formState.email.trim())) {
         nextErrors.email = 'Enter a valid email address.';
       }
       if (formState.usn.trim() && !/^[A-Za-z0-9-]{5,20}$/.test(formState.usn.trim())) {
         nextErrors.usn = 'Enter a valid USN (5-20 alphanumeric characters, e.g. 1IP22CS042).';
       }
-      if (formState.githubUrl.trim() && !/^https?:\/\/.+/i.test(formState.githubUrl.trim())) {
-        nextErrors.githubUrl = 'Enter a valid GitHub URL starting with https:// or http://.';
-      }
-      if (formState.portfolioUrl.trim() && !/^https?:\/\/.+/i.test(formState.portfolioUrl.trim())) {
-        nextErrors.portfolioUrl = 'Enter a valid portfolio URL starting with https:// or http://.';
-      }
+      const ghErr = validateGitHubUrl(formState.githubUrl);
+      if (ghErr) nextErrors.githubUrl = ghErr;
+      const portErr = validatePortfolioUrl(formState.portfolioUrl);
+      if (portErr) nextErrors.portfolioUrl = portErr;
     } else {
-      // Standard validation for students and other campus accounts
       if (formState.name.trim().length < 2) {
         nextErrors.name = 'Enter your full name (at least 2 characters).';
       }
@@ -173,18 +286,109 @@ export function MyProfilePage() {
       if (!/^[A-Za-z0-9-]{5,20}$/.test(formState.usn.trim())) {
         nextErrors.usn = 'Enter a valid USN (5-20 alphanumeric characters, e.g. 1IP22CS042).';
       }
-      if (!/^https?:\/\/.+/i.test(formState.githubUrl.trim())) {
-        nextErrors.githubUrl = 'Enter a valid GitHub URL starting with https:// or http://.';
-      }
-      if (!/^https?:\/\/.+/i.test(formState.portfolioUrl.trim())) {
-        nextErrors.portfolioUrl = 'Enter a valid portfolio URL starting with https:// or http://.';
-      }
       if (formState.bio.trim().length < 15) {
         nextErrors.bio = 'Write a short bio of at least 15 characters.';
+      }
+      const liErr = validateLinkedInUrl(formState.linkedinUrl);
+      if (liErr) nextErrors.linkedinUrl = liErr;
+      const ghErr = validateGitHubUrl(formState.githubUrl);
+      if (ghErr) nextErrors.githubUrl = ghErr;
+      const portErr = validatePortfolioUrl(formState.portfolioUrl);
+      if (portErr) nextErrors.portfolioUrl = portErr;
+      if (resumeInputMode === 'url' && formState.resumeUrl.trim()) {
+        const resErr = validateResumeUrl(formState.resumeUrl);
+        if (resErr) nextErrors.resumeUrl = resErr;
       }
     }
 
     return nextErrors;
+  };
+
+  const handleSaveProfile = (event) => {
+    event.preventDefault();
+    const validationErrors = validateProfile();
+    setErrors(validationErrors);
+
+    const keys = Object.keys(validationErrors);
+    if (keys.length > 0) {
+      const firstKey = keys[0];
+      refs[firstKey]?.current?.focus();
+      showToast({
+        type: 'error',
+        title: 'Profile not saved',
+        message: 'Correct the highlighted fields before saving changes.',
+      });
+      return;
+    }
+
+    const parsedInterests = formState.interestsText
+      .split(',')
+      .map((s) => s.trim())
+      .filter(Boolean);
+
+    const parsedTopics = formState.mentorshipTopicsText
+      .split(',')
+      .map((s) => s.trim())
+      .filter(Boolean);
+
+    const trimmedGradYear = formState.graduationYear.trim();
+    const nextYearOrBatch = isAlumni
+      ? trimmedGradYear
+        ? trimmedGradYear.toLowerCase().startsWith('class of')
+          ? trimmedGradYear
+          : `Class of ${trimmedGradYear}`
+        : formState.yearOrBatch.trim()
+      : formState.yearOrBatch.trim();
+
+    updateCurrentUserProfile({
+      name: formState.name.trim() || currentUser.name,
+      email: formState.email.trim() || currentUser.email,
+      avatar: formState.avatar,
+      jobRole: formState.jobRole.trim(),
+      company: formState.company.trim(),
+      location: formState.location.trim(),
+      graduationYear: trimmedGradYear.replace(/^class of\s+/i, '') || currentUser.graduationYear,
+      yearOrBatch: nextYearOrBatch,
+      year: !isAlumni ? nextYearOrBatch || currentUser.year : currentUser.year,
+      usn: formState.usn.trim().toUpperCase(),
+      department: formState.department.trim(),
+      githubUrl: formState.githubUrl.trim(),
+      linkedinUrl: formState.linkedinUrl.trim(),
+      portfolioUrl: formState.portfolioUrl.trim(),
+      ...( !isAlumni
+        ? {
+            resumeUrl: formState.resumeUrl.trim(),
+            resumeName:
+              formState.resumeUrl.trim() && !/^https?:\/\//i.test(formState.resumeUrl.trim())
+                ? formState.resumeName
+                : '',
+            resumeSize:
+              formState.resumeUrl.trim() && !/^https?:\/\//i.test(formState.resumeUrl.trim())
+                ? formState.resumeSize
+                : 0,
+          }
+        : {}),
+      skills: skillsList,
+      interests: parsedInterests,
+      mentorshipTopics: parsedTopics,
+      lookingForTeam: formState.lookingForTeam,
+      preferredTrack: formState.preferredTrack,
+      bio: formState.bio.trim(),
+      certificates,
+      experiences,
+    });
+
+    setErrors({});
+    setShowAddCert(false);
+    setShowAddExp(false);
+    setShowAvatarPicker(false);
+    setIsEditing(false);
+    window.scrollTo({ top: 0, behavior: 'smooth' });
+    showToast({
+      type: 'success',
+      title: 'Profile updated',
+      message: 'Your changes have been saved and are now displayed on your profile.',
+    });
   };
 
   const handleAddCertificate = (e) => {
@@ -200,27 +404,13 @@ export function MyProfilePage() {
       url: newCert.url.trim(),
       issueDate: newCert.issueDate.trim() || 'Recently Issued',
     };
-    const updated = [...certificates, createdCert];
-    setCertificates(updated);
+    setCertificates((prev) => [...prev, createdCert]);
     setNewCert({ title: '', issuer: '', url: '', issueDate: '' });
     setShowAddCert(false);
-    updateCurrentUserProfile({ certificates: updated });
-    showToast({
-      type: 'success',
-      title: 'Certificate Added',
-      message: 'Certificate and verification link have been saved to your profile.',
-    });
   };
 
   const handleRemoveCertificate = (certId) => {
-    const updated = certificates.filter((c) => c.id !== certId);
-    setCertificates(updated);
-    updateCurrentUserProfile({ certificates: updated });
-    showToast({
-      type: 'info',
-      title: 'Certificate Removed',
-      message: 'The credential has been removed from your profile.',
-    });
+    setCertificates((prev) => prev.filter((c) => c.id !== certId));
   };
 
   const handleAddExperience = (e) => {
@@ -236,45 +426,31 @@ export function MyProfilePage() {
       duration: newExp.duration.trim() || 'Present',
       description: newExp.description.trim(),
     };
-    const updated = [...experiences, createdExp];
-    setExperiences(updated);
+    setExperiences((prev) => [...prev, createdExp]);
     setNewExp({ role: '', company: '', duration: '', description: '' });
     setShowAddExp(false);
-    updateCurrentUserProfile({ experiences: updated });
-    showToast({
-      type: 'success',
-      title: 'Experience Added',
-      message: 'Experience item saved to your student profile.',
-    });
   };
 
   const handleRemoveExperience = (expId) => {
-    const updated = experiences.filter((e) => e.id !== expId);
-    setExperiences(updated);
-    updateCurrentUserProfile({ experiences: updated });
-    showToast({
-      type: 'info',
-      title: 'Experience Removed',
-      message: 'Experience entry removed.',
-    });
+    setExperiences((prev) => prev.filter((e) => e.id !== expId));
   };
 
   const handleAddSkill = (skill) => {
     const trimmed = (skill || '').trim();
     if (!trimmed) return;
     if (skillsList.some((s) => s.toLowerCase() === trimmed.toLowerCase())) {
-      showToast({ type: 'info', title: 'Skill already added', message: `"${trimmed}" is already added.` });
+      showToast({
+        type: 'info',
+        title: 'Skill already added',
+        message: `"${trimmed}" is already added.`,
+      });
       return;
     }
-    const updated = [...skillsList, trimmed];
-    setSkillsList(updated);
-    setFormState((prev) => ({ ...prev, skillsText: updated.join(', ') }));
+    setSkillsList((prev) => [...prev, trimmed]);
   };
 
   const handleRemoveSkill = (skillToRemove) => {
-    const updated = skillsList.filter((s) => s.toLowerCase() !== skillToRemove.toLowerCase());
-    setSkillsList(updated);
-    setFormState((prev) => ({ ...prev, skillsText: updated.join(', ') }));
+    setSkillsList((prev) => prev.filter((s) => s.toLowerCase() !== skillToRemove.toLowerCase()));
   };
 
   const handleSkillKeyDown = (e) => {
@@ -291,7 +467,11 @@ export function MyProfilePage() {
     const file = e.target.files?.[0];
     if (!file) return;
     if (file.size > 5 * 1024 * 1024) {
-      showToast({ type: 'error', title: 'File too large', message: 'Profile photo must be under 5MB.' });
+      showToast({
+        type: 'error',
+        title: 'File too large',
+        message: 'Profile photo must be under 5MB.',
+      });
       return;
     }
     const reader = new FileReader();
@@ -299,11 +479,35 @@ export function MyProfilePage() {
       const dataUrl = event.target?.result;
       if (dataUrl) {
         setFormState((prev) => ({ ...prev, avatar: dataUrl }));
-        updateCurrentUserProfile({ avatar: dataUrl });
-        showToast({ type: 'success', title: 'Profile photo updated', message: 'Your new photo has been set.' });
       }
     };
     reader.readAsDataURL(file);
+  };
+
+  const handleEditResumeFile = async (e) => {
+    const file = e.target.files?.[0];
+    e.target.value = '';
+    if (!file || !currentUser?.id) return;
+    const err = validateResumeFile(file);
+    if (err) {
+      setResumeUploadError(err);
+      return;
+    }
+    setResumeUploadError('');
+    setResumeUploading(true);
+    try {
+      const uploaded = await uploadStudentResume(currentUser.id, file);
+      setFormState((prev) => ({
+        ...prev,
+        resumeUrl: uploaded.resumeUrl,
+        resumeName: uploaded.resumeName,
+        resumeSize: uploaded.resumeSize,
+      }));
+    } catch (uploadErr) {
+      setResumeUploadError(uploadErr?.message || 'Resume upload failed.');
+    } finally {
+      setResumeUploading(false);
+    }
   };
 
   const handlePostPhotoUpload = (e) => {
@@ -385,109 +589,474 @@ export function MyProfilePage() {
     setIsAlumniPostOpen(false);
   };
 
-  const handleSubmit = (event) => {
-    event.preventDefault();
-    const validationErrors = validateProfile();
-    setErrors(validationErrors);
-
-    const keys = Object.keys(validationErrors);
-    if (keys.length > 0) {
-      const firstKey = keys[0];
-      if (refs[firstKey]?.current) {
-        refs[firstKey].current.focus();
-      }
-      showToast({
-        type: 'error',
-        title: 'Profile not saved',
-        message: 'Correct the highlighted fields before saving changes.',
-      });
-      return;
-    }
-
-    updateCurrentUserProfile({
-      name: formState.name.trim() || currentUser.name,
-      email: formState.email.trim() || currentUser.email,
-      avatar: formState.avatar,
-      jobRole: formState.jobRole.trim(),
-      company: formState.company.trim(),
-      usn: formState.usn.trim().toUpperCase(),
-      department: formState.department.trim(),
-      githubUrl: formState.githubUrl.trim(),
-      portfolioUrl: formState.portfolioUrl.trim(),
-      skills: skillsList.length > 0 ? skillsList : formState.skillsText.split(',').map((s) => s.trim()).filter(Boolean),
-      bio: formState.bio.trim(),
-      certificates,
-      experiences,
-    });
-
-    setSavedSuccess(true);
-    setErrors({});
-    showToast({
-      type: 'success',
-      title: 'Profile saved',
-      message: 'Your University Connect profile details have been updated.',
-    });
-  };
-
   const errorEntries = Object.entries(errors);
+  const displayAvatar =
+    currentUser.avatar || (isAlumni ? '/images/avatar-1.webp' : '/images/avatar-5.webp');
+  const displayYearOrBatch =
+    currentUser.yearOrBatch ||
+    currentUser.year ||
+    (currentUser.graduationYear ? `Class of ${currentUser.graduationYear}` : currentUser.roleLabel);
+  const displaySkills = Array.isArray(currentUser.skills) ? currentUser.skills : [];
+  const displayInterests = Array.isArray(currentUser.interests) ? currentUser.interests : [];
+  const displayTopics = Array.isArray(currentUser.mentorshipTopics)
+    ? currentUser.mentorshipTopics
+    : [];
+  const displayCerts = Array.isArray(currentUser.certificates) ? currentUser.certificates : [];
+  const displayExps = Array.isArray(currentUser.experiences) ? currentUser.experiences : [];
 
   return (
     <section className="page-section">
       <PageMeta
         title="My Profile"
-        description="Manage your University Connect campus profile, contact details, skills, and verified external links."
+        description="View and edit your University Connect campus profile, personal details, skills, and links."
       />
       <div className="container profile-detail-container">
-        <div className="page-header-row">
-          <div className="page-header">
-            <h1 className="page-title">My Profile</h1>
-            <p className="page-subtitle">
-              Signed in as <strong>{currentUser.name}</strong> ({currentUser.roleLabel})
-            </p>
-          </div>
-          {isAlumni && (
-            <div className="profile-header-actions">
+        <h1 className="sr-only">My Profile</h1>
+
+        <div className="profile-toolbar no-print">
+          {isEditing ? (
+            <>
+              <h2 className="profile-subcard-title">Edit Profile</h2>
+              <div className="profile-toolbar-actions">
+                <button
+                  type="button"
+                  className="btn btn-outline btn-sm"
+                  onClick={handleCancelEdit}
+                >
+                  Cancel
+                </button>
+                <button
+                  type="submit"
+                  form="my-profile-form"
+                  className="btn btn-primary btn-sm"
+                >
+                  Save
+                </button>
+              </div>
+            </>
+          ) : (
+            <div className="profile-toolbar-actions">
+              {isAlumni && (
+                <button
+                  type="button"
+                  className="btn btn-outline btn-sm btn-alumni-post"
+                  onClick={() => setIsAlumniPostOpen(true)}
+                  aria-label="Create alumni broadcast post"
+                >
+                  + Post
+                </button>
+              )}
               <button
                 type="button"
-                className="btn btn-primary btn-alumni-post"
-                onClick={() => setIsAlumniPostOpen(true)}
-                aria-label="Create alumni broadcast post"
+                className="btn btn-primary btn-sm"
+                onClick={handleEnterEditMode}
               >
-                + Post
+                Edit Profile
               </button>
             </div>
           )}
         </div>
 
         <article className="card profile-panel">
-          {/* Alumni Mentor Role & Company Highlight */}
-          {isAlumni && (
-            <div className="alumni-hero-banner">
-              <span className="tag">Verified Alumni Mentor</span>
-              <h2 className="alumni-role-title">
-                {currentUser.jobRole || 'Senior Backend Engineer'}
-                <span className="alumni-company-text"> at {currentUser.company || 'Razorpay'}</span>
-              </h2>
-            </div>
-          )}
+          {!isEditing ? (
+            <>
+              {/* VIEW MODE */}
+              <header className="profile-hero-header">
+                <img
+                  src={displayAvatar}
+                  alt={`${currentUser.name} profile portrait`}
+                  width="96"
+                  height="96"
+                  className="profile-detail-avatar"
+                  onError={(e) => {
+                    e.currentTarget.src =
+                      'https://images.unsplash.com/photo-1534528741775-53994a69daeb?auto=format&fit=crop&w=256&h=256&q=80';
+                  }}
+                />
+                <div className="profile-hero-info">
+                  <div className="detail-badges-row">
+                    <span className="tag">{currentUser.roleLabel}</span>
+                    {displayYearOrBatch && <span className="tag">{displayYearOrBatch}</span>}
+                  </div>
+                  <h2 className="profile-detail-name">{currentUser.name}</h2>
+                  <p className="profile-detail-sub">
+                    {isAlumni
+                      ? [
+                          currentUser.jobRole && currentUser.company
+                            ? `${currentUser.jobRole} at ${currentUser.company}`
+                            : currentUser.jobRole || currentUser.company,
+                          currentUser.location,
+                        ]
+                          .filter(Boolean)
+                          .join(' · ')
+                      : currentUser.department}
+                  </p>
+                  {isAlumni && currentUser.department && (
+                    <p className="profile-batch">{currentUser.department}</p>
+                  )}
+                </div>
+              </header>
 
-          {savedSuccess ? (
-            <div className="form-success-card" role="status">
-              <h2>Profile Saved</h2>
-              <p>
-                Your updated bio, contact links, and skills are live for students and alumni
-                across the platform.
-              </p>
-              <button
-                type="button"
-                className="btn btn-primary"
-                onClick={() => setSavedSuccess(false)}
-              >
-                Continue Editing
-              </button>
-            </div>
+              {currentUser.bio && (
+                <section aria-labelledby="view-bio-heading">
+                  <h3 id="view-bio-heading" className="section-subheading">
+                    Overview
+                  </h3>
+                  <p className="card-muted">{currentUser.bio}</p>
+                </section>
+              )}
+
+              <section aria-labelledby="view-details-heading">
+                <h3 id="view-details-heading" className="section-subheading">
+                  Personal &amp; Academic Details
+                </h3>
+                <div className="profile-info-grid">
+                  {currentUser.email && (
+                    <div className="profile-info-item">
+                      <span className="profile-info-label">University Email</span>
+                      <div className="profile-info-value-row">
+                        <a
+                          href={`mailto:${currentUser.email}`}
+                          className="profile-info-value"
+                        >
+                          {currentUser.email}
+                        </a>
+                        <CopyButton text={currentUser.email} label="Copy email address" />
+                      </div>
+                    </div>
+                  )}
+                  {currentUser.usn && (
+                    <div className="profile-info-item">
+                      <span className="profile-info-label">USN</span>
+                      <span className="profile-info-value">{currentUser.usn}</span>
+                    </div>
+                  )}
+                  {currentUser.department && (
+                    <div className="profile-info-item">
+                      <span className="profile-info-label">Branch / Department</span>
+                      <span className="profile-info-value">{currentUser.department}</span>
+                    </div>
+                  )}
+                  {displayYearOrBatch && (
+                    <div className="profile-info-item">
+                      <span className="profile-info-label">
+                        {isAlumni ? 'Graduating Batch' : 'Academic Year'}
+                      </span>
+                      <span className="profile-info-value">{displayYearOrBatch}</span>
+                    </div>
+                  )}
+                  {isAlumni && currentUser.location && (
+                    <div className="profile-info-item">
+                      <span className="profile-info-label">Location</span>
+                      <span className="profile-info-value">{currentUser.location}</span>
+                    </div>
+                  )}
+                </div>
+              </section>
+
+              <section aria-labelledby="view-skills-heading">
+                <h3 id="view-skills-heading" className="section-subheading">
+                  Skills &amp; Focus Areas
+                </h3>
+                {displaySkills.length > 0 ? (
+                  <div className="tag-list skill-pills-display">
+                    {displaySkills.map((skill) => (
+                      <span key={skill} className="skill-dark-pill">
+                        <span className="skill-pill-text">{skill}</span>
+                      </span>
+                    ))}
+                  </div>
+                ) : (
+                  <p className="empty-subtext">
+                    No skills listed yet. Click &ldquo;Edit Profile&rdquo; to add your skills.
+                  </p>
+                )}
+              </section>
+
+              {!isAlumni && displayInterests.length > 0 && (
+                <section aria-labelledby="view-interests-heading">
+                  <h3 id="view-interests-heading" className="section-subheading">
+                    Research &amp; Project Interests
+                  </h3>
+                  <ul className="detail-list">
+                    {displayInterests.map((interest) => (
+                      <li key={interest}>{interest}</li>
+                    ))}
+                  </ul>
+                </section>
+              )}
+
+              {isAlumni && displayTopics.length > 0 && (
+                <section aria-labelledby="view-topics-heading">
+                  <h3 id="view-topics-heading" className="section-subheading">
+                    Mentorship Topics
+                  </h3>
+                  <ul className="detail-list">
+                    {displayTopics.map((topic) => (
+                      <li key={topic}>{topic}</li>
+                    ))}
+                  </ul>
+                </section>
+              )}
+
+              {!isAlumni && (
+                <section aria-labelledby="view-hackathon-status-heading">
+                  <h3 id="view-hackathon-status-heading" className="section-subheading">
+                    Hackathon Teammate Availability
+                  </h3>
+                  <div className="hackathon-status-card">
+                    <div className="status-info">
+                      <span
+                        className={`tag ${
+                          currentUser.lookingForTeam ? 'badge-success' : 'badge-warning'
+                        }`}
+                      >
+                        {currentUser.lookingForTeam
+                          ? '🟢 Looking for Teammates'
+                          : '⚪ Team Formed / Inactive'}
+                      </span>
+                      <p>
+                        Preferred Track:{' '}
+                        <strong>{currentUser.preferredTrack || 'Campus Sustainability'}</strong>
+                      </p>
+                    </div>
+                  </div>
+                </section>
+              )}
+
+              {!isAlumni && (
+                <section aria-labelledby="view-certs-heading">
+                  <h3 id="view-certs-heading" className="section-subheading">
+                    Certificates &amp; Verified Credentials ({displayCerts.length})
+                  </h3>
+                  {displayCerts.length === 0 ? (
+                    <p className="empty-subtext">
+                      No certificates added yet. Click &ldquo;Edit Profile&rdquo; to add
+                      credentials.
+                    </p>
+                  ) : (
+                    <div className="profile-cert-grid">
+                      {displayCerts.map((cert) => (
+                        <div key={cert.id} className="profile-cert-card">
+                          <div className="profile-cert-header">
+                            <div className="profile-cert-badge" aria-hidden="true">
+                              🏅
+                            </div>
+                            <div>
+                              <h4 className="profile-cert-title">{cert.title}</h4>
+                              <p className="profile-cert-issuer">
+                                {cert.issuer} {cert.issueDate && `· ${cert.issueDate}`}
+                              </p>
+                            </div>
+                          </div>
+                          {cert.url && (
+                            <div className="profile-cert-link-box">
+                              <a
+                                href={cert.url}
+                                target="_blank"
+                                rel="noopener noreferrer"
+                                className="profile-cert-link"
+                              >
+                                Verify Credential ↗
+                              </a>
+                              <CopyButton text={cert.url} label="Copy Credential URL" />
+                            </div>
+                          )}
+                        </div>
+                      ))}
+                    </div>
+                  )}
+                </section>
+              )}
+
+              {!isAlumni && (
+                <section aria-labelledby="view-exp-heading">
+                  <h3 id="view-exp-heading" className="section-subheading">
+                    Experience &amp; Internships ({displayExps.length})
+                  </h3>
+                  {displayExps.length === 0 ? (
+                    <p className="empty-subtext">
+                      No experience listed yet. Click &ldquo;Edit Profile&rdquo; to add
+                      internships or roles.
+                    </p>
+                  ) : (
+                    <div className="profile-exp-timeline">
+                      {displayExps.map((exp) => (
+                        <div key={exp.id} className="profile-exp-card">
+                          <div className="profile-exp-header">
+                            <div>
+                              <h4 className="profile-exp-role">{exp.role}</h4>
+                              <p className="profile-exp-company">
+                                <strong>{exp.company}</strong>
+                              </p>
+                            </div>
+                            <span className="tag profile-exp-duration">{exp.duration}</span>
+                          </div>
+                          {exp.description && <p className="profile-exp-desc">{exp.description}</p>}
+                        </div>
+                      ))}
+                    </div>
+                  )}
+                </section>
+              )}
+
+              {isAlumni && (
+                <div className="profile-edit-subcard alumni-posts-subcard">
+                  <div className="profile-subcard-header">
+                    <div>
+                      <h3 className="profile-subcard-title">
+                        My Published Alumni Posts ({myAlumniPosts.length})
+                      </h3>
+                      <p className="card-muted">
+                        Broadcast session invites, AMA dates, job referrals, or career guidance to
+                        students.
+                      </p>
+                    </div>
+                    <button
+                      type="button"
+                      className="btn btn-primary btn-sm btn-alumni-post"
+                      onClick={() => setIsAlumniPostOpen(true)}
+                    >
+                      + Post
+                    </button>
+                  </div>
+
+                  {myAlumniPosts.length === 0 ? (
+                    <p className="empty-subtext">
+                      You haven&apos;t published any alumni posts yet. Click &quot;+ Post&quot; to
+                      share guidance or an AMA on the Campus Live Feed.
+                    </p>
+                  ) : (
+                    <div className="alumni-posts-list">
+                      {myAlumniPosts.map((post) => (
+                        <div key={post.id} className="alumni-profile-post-card">
+                          <div className="post-header-line">
+                            <span className="tag">{post.category}</span>
+                            <span className="card-muted">{post.createdAt}</span>
+                          </div>
+                          <h4 className="post-title">{post.title}</h4>
+                          <p className="post-content">{post.content}</p>
+                          {post.photoUrl && (
+                            <div className="post-media-photo-wrap">
+                              <img
+                                src={post.photoUrl}
+                                alt="Post attachment"
+                                className="post-media-photo"
+                                loading="lazy"
+                              />
+                            </div>
+                          )}
+                          {post.videoUrl && (
+                            <div className="post-media-video-wrap">
+                              <video
+                                src={post.videoUrl}
+                                controls
+                                className="post-media-video"
+                                preload="metadata"
+                              />
+                            </div>
+                          )}
+                          {post.fileAttachment && (
+                            <div className="post-file-attachment-card">
+                              <div className="file-info">
+                                <span className="file-icon" aria-hidden="true">
+                                  📄
+                                </span>
+                                <div>
+                                  <span className="file-name">{post.fileAttachment.name}</span>
+                                  {post.fileAttachment.size && (
+                                    <span className="file-size">
+                                      {' '}
+                                      ({post.fileAttachment.size})
+                                    </span>
+                                  )}
+                                </div>
+                              </div>
+                              {post.fileAttachment.url && (
+                                <a
+                                  href={post.fileAttachment.url}
+                                  download={post.fileAttachment.name}
+                                  className="btn btn-outline btn-sm file-download-btn"
+                                >
+                                  Download File 📥
+                                </a>
+                              )}
+                            </div>
+                          )}
+                          {post.schedule && (
+                            <div className="post-schedule-badge">🗓️ {post.schedule}</div>
+                          )}
+                          <div className="post-stats-row">
+                            <span>❤️ {post.likesCount || 0} Likes</span>
+                            {post.linkUrl && (
+                              <a
+                                href={post.linkUrl}
+                                target="_blank"
+                                rel="noopener noreferrer"
+                                className="btn btn-outline btn-sm"
+                              >
+                                Open Resource Link ↗
+                              </a>
+                            )}
+                          </div>
+                        </div>
+                      ))}
+                    </div>
+                  )}
+                </div>
+              )}
+
+              {!isAlumni ? (
+                <ProfessionalLinksSection
+                  profile={currentUser}
+                  isOwner={true}
+                  allowEdit={false}
+                  isLoading={isLoadingLinks}
+                />
+              ) : (
+                (currentUser.githubUrl || currentUser.portfolioUrl) && (
+                  <section aria-labelledby="view-alumni-links-heading">
+                    <h3 id="view-alumni-links-heading" className="section-subheading">
+                      Verified Links
+                    </h3>
+                    <div className="profile-links-stack">
+                      {currentUser.githubUrl && (
+                        <div className="link-row">
+                          <a
+                            href={currentUser.githubUrl}
+                            target="_blank"
+                            rel="noopener noreferrer"
+                          >
+                            GitHub: {currentUser.githubUrl}
+                          </a>
+                          <CopyButton text={currentUser.githubUrl} label="Copy GitHub URL" />
+                        </div>
+                      )}
+                      {currentUser.portfolioUrl && (
+                        <div className="link-row">
+                          <a
+                            href={currentUser.portfolioUrl}
+                            target="_blank"
+                            rel="noopener noreferrer"
+                          >
+                            Portfolio: {currentUser.portfolioUrl}
+                          </a>
+                          <CopyButton text={currentUser.portfolioUrl} label="Copy portfolio URL" />
+                        </div>
+                      )}
+                    </div>
+                  </section>
+                )
+              )}
+            </>
           ) : (
-            <form className="form-stack no-print" onSubmit={handleSubmit} noValidate>
+            /* EDIT MODE */
+            <form
+              id="my-profile-form"
+              className="form-stack no-print"
+              onSubmit={handleSaveProfile}
+              noValidate
+            >
               {errorEntries.length > 0 && (
                 <div className="error-summary" role="alert">
                   <h3>Please fix {errorEntries.length} error(s):</h3>
@@ -499,7 +1068,7 @@ export function MyProfilePage() {
                 </div>
               )}
 
-              {/* Profile Photo / Avatar Section for both Students and Alumni */}
+              {/* Profile Photo */}
               <div className="profile-photo-editor-card">
                 <div className="profile-photo-preview-wrap">
                   <img
@@ -514,7 +1083,8 @@ export function MyProfilePage() {
                   <div className="profile-photo-meta">
                     <h3 className="profile-photo-title">Profile Picture</h3>
                     <p className="card-muted">
-                      Add or change your profile picture. Supported formats: JPG, PNG, WebP (max 5MB).
+                      Add or change your profile picture. Supported formats: JPG, PNG, WebP (max
+                      5MB).
                     </p>
                     <div className="profile-photo-actions">
                       <label className="btn btn-primary btn-sm profile-upload-btn">
@@ -690,7 +1260,8 @@ export function MyProfilePage() {
 
                 <div className="form-field">
                   <label htmlFor="prof-dept" className="form-label">
-                    Branch / Department ({TOTAL_CAMPUS_BRANCHES} Branches) {isAlumni && <span className="field-optional">(Optional)</span>}
+                    Branch / Department ({TOTAL_CAMPUS_BRANCHES} Branches){' '}
+                    {isAlumni && <span className="field-optional">(Optional)</span>}
                   </label>
                   <select
                     id="prof-dept"
@@ -712,57 +1283,361 @@ export function MyProfilePage() {
                 </div>
               </div>
 
-              <div className="two-col-grid">
-                <div className="form-field">
-                  <label htmlFor="prof-github" className="form-label">
-                    GitHub URL {isAlumni && <span className="field-optional">(Optional)</span>}
-                  </label>
-                  <input
-                    ref={refs.githubUrl}
-                    id="prof-github"
-                    type="url"
-                    className={`form-input ${errors.githubUrl ? 'input-invalid' : ''}`}
-                    value={formState.githubUrl}
-                    onChange={(e) => setFormState({ ...formState, githubUrl: e.target.value })}
-                    aria-invalid={Boolean(errors.githubUrl)}
-                    aria-describedby={errors.githubUrl ? 'prof-github-err' : undefined}
-                  />
-                  {errors.githubUrl && (
-                    <span id="prof-github-err" className="field-error">
-                      {errors.githubUrl}
-                    </span>
-                  )}
+              {isAlumni ? (
+                <div className="two-col-grid">
+                  <div className="form-field">
+                    <label htmlFor="prof-location" className="form-label">
+                      Location <span className="field-optional">(Optional)</span>
+                    </label>
+                    <input
+                      id="prof-location"
+                      type="text"
+                      className="form-input"
+                      placeholder="e.g. Bengaluru, Karnataka"
+                      value={formState.location}
+                      onChange={(e) => setFormState({ ...formState, location: e.target.value })}
+                    />
+                  </div>
+                  <div className="form-field">
+                    <label htmlFor="prof-grad-year" className="form-label">
+                      Graduation Year <span className="field-optional">(Optional)</span>
+                    </label>
+                    <input
+                      id="prof-grad-year"
+                      type="text"
+                      className="form-input"
+                      placeholder="e.g. 2020"
+                      value={formState.graduationYear}
+                      onChange={(e) =>
+                        setFormState({ ...formState, graduationYear: e.target.value })
+                      }
+                    />
+                  </div>
                 </div>
+              ) : (
+                <div className="two-col-grid">
+                  <div className="form-field">
+                    <label htmlFor="prof-year" className="form-label">
+                      Academic Year
+                    </label>
+                    <select
+                      id="prof-year"
+                      className="form-select"
+                      value={formState.yearOrBatch}
+                      onChange={(e) => setFormState({ ...formState, yearOrBatch: e.target.value })}
+                    >
+                      {STUDENT_YEAR_OPTIONS.map((yr) => (
+                        <option key={yr} value={yr}>
+                          {yr}
+                        </option>
+                      ))}
+                      {formState.yearOrBatch &&
+                        !STUDENT_YEAR_OPTIONS.includes(formState.yearOrBatch) && (
+                          <option value={formState.yearOrBatch}>{formState.yearOrBatch}</option>
+                        )}
+                    </select>
+                  </div>
 
-                <div className="form-field">
-                  <label htmlFor="prof-portfolio" className="form-label">
-                    Portfolio URL {isAlumni && <span className="field-optional">(Optional)</span>}
-                  </label>
-                  <input
-                    ref={refs.portfolioUrl}
-                    id="prof-portfolio"
-                    type="url"
-                    className={`form-input ${errors.portfolioUrl ? 'input-invalid' : ''}`}
-                    value={formState.portfolioUrl}
-                    onChange={(e) => setFormState({ ...formState, portfolioUrl: e.target.value })}
-                    aria-invalid={Boolean(errors.portfolioUrl)}
-                    aria-describedby={errors.portfolioUrl ? 'prof-port-err' : undefined}
-                  />
-                  {errors.portfolioUrl && (
-                    <span id="prof-port-err" className="field-error">
-                      {errors.portfolioUrl}
-                    </span>
-                  )}
+                  <div className="form-field">
+                    <label htmlFor="prof-pref-track" className="form-label">
+                      Preferred Hackathon Track
+                    </label>
+                    <select
+                      id="prof-pref-track"
+                      className="form-select"
+                      value={formState.preferredTrack}
+                      onChange={(e) =>
+                        setFormState({ ...formState, preferredTrack: e.target.value })
+                      }
+                    >
+                      {HACKATHON_TRACK_OPTIONS.map((tr) => (
+                        <option key={tr} value={tr}>
+                          {tr}
+                        </option>
+                      ))}
+                    </select>
+                  </div>
                 </div>
-              </div>
+              )}
 
-              {/* Interactive Skills Pill Chips matching the user requirement */}
+              {!isAlumni && (
+                <div className="form-field">
+                  <label className="profile-checkbox-row">
+                    <input
+                      type="checkbox"
+                      checked={formState.lookingForTeam}
+                      onChange={(e) =>
+                        setFormState({ ...formState, lookingForTeam: e.target.checked })
+                      }
+                    />
+                    <span>Looking for Hackathon Teammates</span>
+                  </label>
+                </div>
+              )}
+
+              {isAlumni ? (
+                <div className="two-col-grid">
+                  <div className="form-field">
+                    <label htmlFor="prof-github" className="form-label">
+                      GitHub URL <span className="field-optional">(Optional)</span>
+                    </label>
+                    <input
+                      ref={refs.githubUrl}
+                      id="prof-github"
+                      type="url"
+                      className={`form-input ${errors.githubUrl ? 'input-invalid' : ''}`}
+                      value={formState.githubUrl}
+                      onChange={(e) => setFormState({ ...formState, githubUrl: e.target.value })}
+                      aria-invalid={Boolean(errors.githubUrl)}
+                      aria-describedby={errors.githubUrl ? 'prof-github-err' : undefined}
+                    />
+                    {errors.githubUrl && (
+                      <span id="prof-github-err" className="field-error">
+                        {errors.githubUrl}
+                      </span>
+                    )}
+                  </div>
+
+                  <div className="form-field">
+                    <label htmlFor="prof-portfolio" className="form-label">
+                      Portfolio URL <span className="field-optional">(Optional)</span>
+                    </label>
+                    <input
+                      ref={refs.portfolioUrl}
+                      id="prof-portfolio"
+                      type="url"
+                      className={`form-input ${errors.portfolioUrl ? 'input-invalid' : ''}`}
+                      value={formState.portfolioUrl}
+                      onChange={(e) => setFormState({ ...formState, portfolioUrl: e.target.value })}
+                      aria-invalid={Boolean(errors.portfolioUrl)}
+                      aria-describedby={errors.portfolioUrl ? 'prof-port-err' : undefined}
+                    />
+                    {errors.portfolioUrl && (
+                      <span id="prof-port-err" className="field-error">
+                        {errors.portfolioUrl}
+                      </span>
+                    )}
+                  </div>
+                </div>
+              ) : (
+                <div className="profile-edit-subcard">
+                  <div className="profile-subcard-header">
+                    <div>
+                      <h3 className="profile-subcard-title">Professional Links</h3>
+                      <p className="card-muted">
+                        Update your LinkedIn, GitHub, resume, and portfolio links.
+                      </p>
+                    </div>
+                  </div>
+                  <div className="two-col-grid">
+                    <div className="form-field">
+                      <label htmlFor="prof-linkedin" className="form-label">
+                        LinkedIn Profile URL
+                      </label>
+                      <input
+                        ref={refs.linkedinUrl}
+                        id="prof-linkedin"
+                        type="text"
+                        inputMode="url"
+                        className={`form-input ${errors.linkedinUrl ? 'input-invalid' : ''}`}
+                        placeholder="https://www.linkedin.com/in/your-handle"
+                        value={formState.linkedinUrl}
+                        onChange={(e) =>
+                          setFormState({ ...formState, linkedinUrl: e.target.value })
+                        }
+                        aria-invalid={Boolean(errors.linkedinUrl)}
+                        aria-describedby={errors.linkedinUrl ? 'prof-linkedin-err' : undefined}
+                      />
+                      {errors.linkedinUrl && (
+                        <span id="prof-linkedin-err" className="field-error">
+                          {errors.linkedinUrl}
+                        </span>
+                      )}
+                    </div>
+
+                    <div className="form-field">
+                      <label htmlFor="prof-github" className="form-label">
+                        GitHub URL
+                      </label>
+                      <input
+                        ref={refs.githubUrl}
+                        id="prof-github"
+                        type="text"
+                        inputMode="url"
+                        className={`form-input ${errors.githubUrl ? 'input-invalid' : ''}`}
+                        placeholder="https://github.com/your-handle"
+                        value={formState.githubUrl}
+                        onChange={(e) => setFormState({ ...formState, githubUrl: e.target.value })}
+                        aria-invalid={Boolean(errors.githubUrl)}
+                        aria-describedby={errors.githubUrl ? 'prof-github-err' : undefined}
+                      />
+                      {errors.githubUrl && (
+                        <span id="prof-github-err" className="field-error">
+                          {errors.githubUrl}
+                        </span>
+                      )}
+                    </div>
+                  </div>
+
+                  <div className="form-field">
+                    <label htmlFor="prof-portfolio" className="form-label">
+                      Portfolio URL <span className="field-optional">(Optional)</span>
+                    </label>
+                    <input
+                      ref={refs.portfolioUrl}
+                      id="prof-portfolio"
+                      type="text"
+                      inputMode="url"
+                      className={`form-input ${errors.portfolioUrl ? 'input-invalid' : ''}`}
+                      placeholder="https://yourportfolio.dev"
+                      value={formState.portfolioUrl}
+                      onChange={(e) =>
+                        setFormState({ ...formState, portfolioUrl: e.target.value })
+                      }
+                      aria-invalid={Boolean(errors.portfolioUrl)}
+                      aria-describedby={errors.portfolioUrl ? 'prof-port-err' : undefined}
+                    />
+                    {errors.portfolioUrl && (
+                      <span id="prof-port-err" className="field-error">
+                        {errors.portfolioUrl}
+                      </span>
+                    )}
+                  </div>
+
+                  <div className="form-field">
+                    <span className="form-label">Resume (PDF, DOC, DOCX or URL)</span>
+                    <div className="pro-resume-mode-tabs" role="group" aria-label="Resume method">
+                      <button
+                        type="button"
+                        className={`btn btn-sm ${
+                          resumeInputMode === 'file' ? 'btn-primary' : 'btn-outline'
+                        }`}
+                        onClick={() => {
+                          setResumeInputMode('file');
+                          if (/^https?:\/\//i.test(formState.resumeUrl)) {
+                            setFormState((prev) => ({
+                              ...prev,
+                              resumeUrl: '',
+                              resumeName: '',
+                              resumeSize: 0,
+                            }));
+                          }
+                        }}
+                      >
+                        Upload File
+                      </button>
+                      <button
+                        type="button"
+                        className={`btn btn-sm ${
+                          resumeInputMode === 'url' ? 'btn-primary' : 'btn-outline'
+                        }`}
+                        onClick={() => {
+                          setResumeInputMode('url');
+                          if (formState.resumeUrl.startsWith('data:')) {
+                            setFormState((prev) => ({
+                              ...prev,
+                              resumeUrl: '',
+                              resumeName: '',
+                              resumeSize: 0,
+                            }));
+                          }
+                        }}
+                      >
+                        Resume URL
+                      </button>
+                    </div>
+
+                    {resumeInputMode === 'url' ? (
+                      <>
+                        <input
+                          ref={refs.resumeUrl}
+                          id="prof-resume-url"
+                          type="text"
+                          inputMode="url"
+                          className={`form-input ${errors.resumeUrl ? 'input-invalid' : ''}`}
+                          placeholder="https://drive.google.com/file/d/... or https://.../resume.pdf"
+                          value={/^https?:\/\//i.test(formState.resumeUrl) ? formState.resumeUrl : ''}
+                          onChange={(e) =>
+                            setFormState((prev) => ({
+                              ...prev,
+                              resumeUrl: e.target.value,
+                              resumeName: '',
+                              resumeSize: 0,
+                            }))
+                          }
+                          aria-invalid={Boolean(errors.resumeUrl)}
+                          aria-describedby={errors.resumeUrl ? 'prof-resume-err' : undefined}
+                        />
+                        {errors.resumeUrl && (
+                          <span id="prof-resume-err" className="field-error">
+                            {errors.resumeUrl}
+                          </span>
+                        )}
+                      </>
+                    ) : (
+                      <div className="pro-resume-btn-row">
+                        <input
+                          ref={resumeFileInputRef}
+                          type="file"
+                          accept=".pdf,.doc,.docx,application/pdf,application/msword,application/vnd.openxmlformats-officedocument.wordprocessingml.document"
+                          className="sr-only"
+                          aria-label="Upload resume file"
+                          onChange={handleEditResumeFile}
+                        />
+                        <button
+                          type="button"
+                          className="btn btn-outline btn-sm"
+                          disabled={resumeUploading}
+                          onClick={() => resumeFileInputRef.current?.click()}
+                        >
+                          {resumeUploading
+                            ? 'Uploading...'
+                            : formState.resumeUrl.startsWith('data:')
+                            ? 'Replace Resume File'
+                            : 'Upload Resume'}
+                        </button>
+                        {formState.resumeUrl.startsWith('data:') && (
+                          <>
+                            <span className="pro-links-helper">
+                              {formState.resumeName || 'Resume'}
+                              {formState.resumeSize
+                                ? ` (${formatFileSize(formState.resumeSize)})`
+                                : ''}
+                            </span>
+                            <button
+                              type="button"
+                              className="btn btn-outline btn-sm"
+                              onClick={() =>
+                                setFormState((prev) => ({
+                                  ...prev,
+                                  resumeUrl: '',
+                                  resumeName: '',
+                                  resumeSize: 0,
+                                }))
+                              }
+                            >
+                              Remove
+                            </button>
+                          </>
+                        )}
+                        {resumeUploadError && (
+                          <span className="field-error">{resumeUploadError}</span>
+                        )}
+                      </div>
+                    )}
+                  </div>
+                </div>
+              )}
+
+              {/* Skills Pill Chips */}
               <div className="form-field skills-pill-container" id="profile-skills-section">
                 <label htmlFor="prof-skill-input" className="form-label">
-                  Skills &amp; Focus Areas {isAlumni && <span className="field-optional">(Optional)</span>}
+                  Skills &amp; Focus Areas{' '}
+                  {isAlumni && <span className="field-optional">(Optional)</span>}
                 </label>
                 <p className="card-muted skill-help-text">
-                  Type any skill (e.g. <strong>java</strong>, <strong>spring boot</strong>, <strong>redis</strong>) and press Enter to add.
+                  Type any skill (e.g. <strong>java</strong>, <strong>spring boot</strong>,{' '}
+                  <strong>redis</strong>) and press Enter to add.
                 </p>
 
                 <div className="skill-input-row">
@@ -789,7 +1664,6 @@ export function MyProfilePage() {
                   </button>
                 </div>
 
-                {/* Rendered Pill Tags matching user screenshot */}
                 <div className="skill-pills-display" aria-label="Selected skills">
                   {skillsList.map((skill) => (
                     <span key={skill} className="skill-dark-pill">
@@ -812,12 +1686,31 @@ export function MyProfilePage() {
                   )}
                 </div>
 
-                {/* Popular Skill Recommendations */}
                 <div className="quick-skills-wrap">
                   <span className="quick-skills-label">Quick Add:</span>
                   {(isAlumni
-                    ? ['java', 'spring boot', 'redis', 'microservices', 'kubernetes', 'aws', 'system design', 'kafka']
-                    : ['java', 'spring boot', 'redis', 'python', 'react', 'node.js', 'docker', 'sql', 'git', 'c++']
+                    ? [
+                        'java',
+                        'spring boot',
+                        'redis',
+                        'microservices',
+                        'kubernetes',
+                        'aws',
+                        'system design',
+                        'kafka',
+                      ]
+                    : [
+                        'java',
+                        'spring boot',
+                        'redis',
+                        'python',
+                        'react',
+                        'node.js',
+                        'docker',
+                        'sql',
+                        'git',
+                        'c++',
+                      ]
                   ).map((rec) => (
                     <button
                       key={rec}
@@ -830,6 +1723,40 @@ export function MyProfilePage() {
                   ))}
                 </div>
               </div>
+
+              {isAlumni ? (
+                <div className="form-field">
+                  <label htmlFor="prof-topics" className="form-label">
+                    Mentorship Topics (comma-separated){' '}
+                    <span className="field-optional">(Optional)</span>
+                  </label>
+                  <input
+                    id="prof-topics"
+                    type="text"
+                    className="form-input"
+                    placeholder="e.g. System Design Reviews, Backend Internships"
+                    value={formState.mentorshipTopicsText}
+                    onChange={(e) =>
+                      setFormState({ ...formState, mentorshipTopicsText: e.target.value })
+                    }
+                  />
+                </div>
+              ) : (
+                <div className="form-field">
+                  <label htmlFor="prof-interests" className="form-label">
+                    Research &amp; Project Interests (comma-separated){' '}
+                    <span className="field-optional">(Optional)</span>
+                  </label>
+                  <input
+                    id="prof-interests"
+                    type="text"
+                    className="form-input"
+                    placeholder="e.g. Developer Tooling, Campus Transit Systems, Hackathons"
+                    value={formState.interestsText}
+                    onChange={(e) => setFormState({ ...formState, interestsText: e.target.value })}
+                  />
+                </div>
+              )}
 
               <div className="form-field">
                 <label htmlFor="prof-bio" className="form-label">
@@ -851,7 +1778,7 @@ export function MyProfilePage() {
                 )}
               </div>
 
-              {/* Student Only: Certificates + URL Links Section */}
+              {/* Student Only: Certificates */}
               {!isAlumni && (
                 <div className="profile-edit-subcard" id="certificates-section">
                   <div className="profile-subcard-header">
@@ -860,7 +1787,7 @@ export function MyProfilePage() {
                         Certificates &amp; Verified Credentials ({certificates.length})
                       </h3>
                       <p className="card-muted">
-                        Add certificates from AWS, Coursera, Meta, etc., along with direct verification URLs.
+                        Add or remove verified certificates (saved when you click Save).
                       </p>
                     </div>
                     {!showAddCert && (
@@ -920,13 +1847,13 @@ export function MyProfilePage() {
                       </div>
                       <div className="form-field">
                         <label htmlFor="cert-new-url" className="form-label">
-                          Certificate Verification Link (URL) *
+                          Certificate Verification Link (URL)
                         </label>
                         <input
                           id="cert-new-url"
                           type="url"
                           className="form-input"
-                          placeholder="https://coursera.org/verify/... or https://aws.amazon.com/..."
+                          placeholder="https://coursera.org/verify/..."
                           value={newCert.url}
                           onChange={(e) => setNewCert({ ...newCert, url: e.target.value })}
                         />
@@ -947,7 +1874,7 @@ export function MyProfilePage() {
                           className="btn btn-primary btn-sm"
                           onClick={handleAddCertificate}
                         >
-                          Save Certificate
+                          Add to Draft
                         </button>
                       </div>
                     </div>
@@ -955,7 +1882,7 @@ export function MyProfilePage() {
 
                   {certificates.length === 0 ? (
                     <p className="empty-subtext">
-                      No certificates added yet. Click &quot;+ Add Certificate&quot; to showcase your verified credentials.
+                      No certificates added yet. Click &quot;+ Add Certificate&quot; to add one.
                     </p>
                   ) : (
                     <div className="cert-items-grid">
@@ -988,7 +1915,6 @@ export function MyProfilePage() {
                               >
                                 🔗 {cert.url}
                               </a>
-                              <CopyButton text={cert.url} label="Copy Link" />
                             </div>
                           )}
                         </div>
@@ -998,7 +1924,7 @@ export function MyProfilePage() {
                 </div>
               )}
 
-              {/* Student Only: Experience & Internships Section */}
+              {/* Student Only: Experience & Internships */}
               {!isAlumni && (
                 <div className="profile-edit-subcard" id="experience-section">
                   <div className="profile-subcard-header">
@@ -1007,7 +1933,7 @@ export function MyProfilePage() {
                         Experience &amp; Internships ({experiences.length})
                       </h3>
                       <p className="card-muted">
-                        Add internships, research labs, or campus technical club roles.
+                        Add or remove internships and club roles (saved when you click Save).
                       </p>
                     </div>
                     {!showAddExp && (
@@ -1094,7 +2020,7 @@ export function MyProfilePage() {
                           className="btn btn-primary btn-sm"
                           onClick={handleAddExperience}
                         >
-                          Save Experience
+                          Add to Draft
                         </button>
                       </div>
                     </div>
@@ -1102,7 +2028,7 @@ export function MyProfilePage() {
 
                   {experiences.length === 0 ? (
                     <p className="empty-subtext">
-                      No work or internship experience listed yet. Click &quot;+ Add Experience&quot; to showcase your hands-on work.
+                      No experience listed yet. Click &quot;+ Add Experience&quot; to add one.
                     </p>
                   ) : (
                     <div className="exp-items-stack">
@@ -1125,9 +2051,7 @@ export function MyProfilePage() {
                               &times;
                             </button>
                           </div>
-                          {exp.description && (
-                            <p className="exp-desc">{exp.description}</p>
-                          )}
+                          {exp.description && <p className="exp-desc">{exp.description}</p>}
                         </div>
                       ))}
                     </div>
@@ -1135,118 +2059,16 @@ export function MyProfilePage() {
                 </div>
               )}
 
-              {/* Alumni Only: Published Announcements & + Post Section */}
-              {isAlumni && (
-                <div className="profile-edit-subcard alumni-posts-subcard">
-                  <div className="profile-subcard-header">
-                    <div>
-                      <h3 className="profile-subcard-title">
-                        My Published Alumni Posts ({myAlumniPosts.length})
-                      </h3>
-                      <p className="card-muted">
-                        Broadcast session invites, AMA dates, job referrals, or career guidance to students.
-                      </p>
-                    </div>
-                    <button
-                      type="button"
-                      className="btn btn-primary btn-sm btn-alumni-post"
-                      onClick={() => setIsAlumniPostOpen(true)}
-                    >
-                      + Post
-                    </button>
-                  </div>
-
-                  {myAlumniPosts.length === 0 ? (
-                    <p className="empty-subtext">
-                      You haven&apos;t published any alumni posts yet. Click &quot;+ Post&quot; to share guidance or an AMA on the Campus Live Feed.
-                    </p>
-                  ) : (
-                    <div className="alumni-posts-list">
-                      {myAlumniPosts.map((post) => (
-                        <div key={post.id} className="alumni-profile-post-card">
-                          <div className="post-header-line">
-                            <span className="tag">{post.category}</span>
-                            <span className="card-muted">{post.createdAt}</span>
-                          </div>
-                          <h4 className="post-title">{post.title}</h4>
-                          <p className="post-content">{post.content}</p>
-
-                          {/* Post Photo Attachment */}
-                          {post.photoUrl && (
-                            <div className="post-media-photo-wrap">
-                              <img
-                                src={post.photoUrl}
-                                alt="Post attachment"
-                                className="post-media-photo"
-                                loading="lazy"
-                              />
-                            </div>
-                          )}
-
-                          {/* Post Video Attachment */}
-                          {post.videoUrl && (
-                            <div className="post-media-video-wrap">
-                              <video
-                                src={post.videoUrl}
-                                controls
-                                className="post-media-video"
-                                preload="metadata"
-                              />
-                            </div>
-                          )}
-
-                          {/* Post File Attachment */}
-                          {post.fileAttachment && (
-                            <div className="post-file-attachment-card">
-                              <div className="file-info">
-                                <span className="file-icon" aria-hidden="true">📄</span>
-                                <div>
-                                  <span className="file-name">{post.fileAttachment.name}</span>
-                                  {post.fileAttachment.size && (
-                                    <span className="file-size"> ({post.fileAttachment.size})</span>
-                                  )}
-                                </div>
-                              </div>
-                              {post.fileAttachment.url && (
-                                <a
-                                  href={post.fileAttachment.url}
-                                  download={post.fileAttachment.name}
-                                  className="btn btn-outline btn-sm file-download-btn"
-                                >
-                                  Download File 📥
-                                </a>
-                              )}
-                            </div>
-                          )}
-
-                          {post.schedule && (
-                            <div className="post-schedule-badge">
-                              🗓️ {post.schedule}
-                            </div>
-                          )}
-                          <div className="post-stats-row">
-                            <span>❤️ {post.likesCount || 0} Likes</span>
-                            {post.linkUrl && (
-                              <a
-                                href={post.linkUrl}
-                                target="_blank"
-                                rel="noopener noreferrer"
-                                className="btn btn-outline btn-sm"
-                              >
-                                Open Resource Link ↗
-                              </a>
-                            )}
-                          </div>
-                        </div>
-                      ))}
-                    </div>
-                  )}
-                </div>
-              )}
-
-              <div>
+              <div className="profile-edit-actions-bar">
                 <button type="submit" className="btn btn-primary">
-                  Save Profile Changes
+                  Save
+                </button>
+                <button
+                  type="button"
+                  className="btn btn-outline"
+                  onClick={handleCancelEdit}
+                >
+                  Cancel
                 </button>
               </div>
             </form>
@@ -1366,7 +2188,6 @@ export function MyProfilePage() {
                 />
               </div>
 
-              {/* Media Attachments: Photos, Videos, Files */}
               <div className="post-attachments-editor">
                 <label className="form-label">
                   Attach Media (Photos, Videos, or Files)
@@ -1401,7 +2222,6 @@ export function MyProfilePage() {
                   </label>
                 </div>
 
-                {/* Previews of Attached Media */}
                 {alumniPostForm.photoUrl && (
                   <div className="attachment-preview-card">
                     <div className="preview-top">
@@ -1448,18 +2268,23 @@ export function MyProfilePage() {
                   <div className="attachment-preview-card file-preview-card">
                     <div className="preview-top">
                       <div className="file-preview-info">
-                        <span className="file-icon" aria-hidden="true">📄</span>
+                        <span className="file-icon" aria-hidden="true">
+                          📄
+                        </span>
                         <div>
                           <strong>{alumniPostForm.fileAttachment.name}</strong>
                           <span className="file-size-pill">
-                            {' '}({alumniPostForm.fileAttachment.size})
+                            {' '}
+                            ({alumniPostForm.fileAttachment.size})
                           </span>
                         </div>
                       </div>
                       <button
                         type="button"
                         className="btn-icon-clear"
-                        onClick={() => setAlumniPostForm((p) => ({ ...p, fileAttachment: null }))}
+                        onClick={() =>
+                          setAlumniPostForm((p) => ({ ...p, fileAttachment: null }))
+                        }
                         aria-label="Remove attached file"
                       >
                         &times;
