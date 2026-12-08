@@ -2,6 +2,7 @@ import { useState, useMemo } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
 import { useAppData } from '../context/AppDataContext';
 import { useToast } from '../hooks/useToast';
+import { isTeammateRequestActive, formatLastUpdated } from '../utils/dateFormat';
 import './HackathonTeamMatcher.css';
 
 // Core essential skill pillars for successful hackathon projects
@@ -306,9 +307,9 @@ export function HackathonTeamMatcher({ onAddMemberToApplication }) {
                     </div>
                   </div>
 
-                  {student.lookingForTeam && (
+                  {isTeammateRequestActive(student) && (
                     <span className="tag badge-success status-badge">
-                      🟢 Looking for Team
+                      🟢 Looking for Team · Until {formatLastUpdated(student.teammateDeadline)}
                     </span>
                   )}
 

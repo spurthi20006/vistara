@@ -8,3 +8,22 @@ export function formatLastUpdated(isoDate) {
     year: 'numeric',
   });
 }
+
+export function getLocalTodayIso() {
+  const now = new Date();
+  const y = now.getFullYear();
+  const m = String(now.getMonth() + 1).padStart(2, '0');
+  const d = String(now.getDate()).padStart(2, '0');
+  return `${y}-${m}-${d}`;
+}
+
+export function isDeadlineExpired(deadlineDate) {
+  if (!deadlineDate) return false;
+  return getLocalTodayIso() > String(deadlineDate).slice(0, 10);
+}
+
+export function isTeammateRequestActive(person) {
+  if (!person || !person.lookingForTeam) return false;
+  if (!person.teammateDeadline) return false;
+  return !isDeadlineExpired(person.teammateDeadline);
+}

@@ -2,7 +2,7 @@ import { useState, useRef, useEffect } from 'react';
 import { useParams, useLocation, Link } from 'react-router-dom';
 import { PageMeta } from '../components/PageMeta';
 import { SkeletonDetail } from '../components/Skeleton';
-import { useAppData } from '../context/AppDataContext';
+import { useAppData, isApplicationOwner } from '../context/AppDataContext';
 import { useToast } from '../hooks/useToast';
 import { useDetailFetch, hasText, hasItems } from '../hooks/useDetailFetch';
 import './DetailPages.css';
@@ -15,19 +15,25 @@ export function HackathonDetailPage() {
     fetchHackathonById,
     applications,
     submitHackathonApplication,
+    deleteHackathonApplication,
     currentUser,
   } = useAppData();
   const { showToast } = useToast();
 
+  const isStudent = currentUser?.role === 'student';
   const { status, errorMessage, retry } = useDetailFetch(id, fetchHackathonById);
   const hackathon = hackathons.find((item) => item.id === id);
   const backTarget = location.state?.from || '/hackathons';
 
   const [showRegisterForm, setShowRegisterForm] = useState(false);
+  const [hackathonUrl, setHackathonUrl] = useState('');
+  const [teamFinderDeadline, setTeamFinderDeadline] = useState('');
+  const [otherInfo, setOtherInfo] = useState('');
   const [teamName, setTeamName] = useState('');
   const [leadName, setLeadName] = useState(currentUser ? currentUser.name : '');
   const [leadEmail, setLeadEmail] = useState(currentUser ? currentUser.email : '');
-  const [track, setTrack] = useState('');
+  const [domain, setDomain] = useState('');
+  const [projectType, setProjectType] = useState('');
   const [memberCount, setMemberCount] = useState('3');
   const [pitch, setPitch] = useState('');
   const [errors, setErrors] = useState({});
@@ -35,7 +41,11 @@ export function HackathonDetailPage() {
 
   const registerSectionRef = useRef(null);
   const fieldRefs = {
+    hackathonUrl: useRef(null),
+    teamFinderDeadline: useRef(null),
     teamName: useRef(null),
+    domain: useRef(null),
+    projectType: useRef(null),
     leadName: useRef(null),
     leadEmail: useRef(null),
     memberCount: useRef(null),
@@ -46,13 +56,13 @@ export function HackathonDetailPage() {
     setShowRegisterForm(false);
     setSubmittedApp(null);
     setErrors({});
+    setHackathonUrl('');
+    setTeamFinderDeadline('');
+    setOtherInfo('');
     setTeamName('');
+    setDomain('');
+    setProjectType('');
     setPitch('');
-    if (hackathon && hasItems(hackathon.tracks)) {
-      setTrack(hackathon.tracks[0]);
-    } else {
-      setTrack('General');
-    }
   }, [id, hackathon]);
 
   if (status === 'loading') {
@@ -134,10 +144,7 @@ export function HackathonDetailPage() {
     hackathon.mode.trim() !== hackathon.location.trim();
 
   const existingUserApp = applications.find(
-    (app) =>
-      app.hackathonId === hackathon.id &&
-      currentUser &&
-      (app.leadEmail === currentUser.email || app.leadName === currentUser.name)
+    (app) => app.hackathonId === hackathon.id && isApplicationOwner(app, currentUser)
   );
 
   const handleOpenRegister = () => {
@@ -149,8 +156,20 @@ export function HackathonDetailPage() {
 
   const validateForm = () => {
     const nextErrors = {};
+    if (hackathonUrl.trim() && !/^https?:\/\/.+/i.test(hackathonUrl.trim())) {
+      nextErrors.hackathonUrl = 'Enter a valid hackathon URL starting with https:// or http://.';
+    }
+    if (!teamFinderDeadline) {
+      nextErrors.teamFinderDeadline = 'Select the deadline date.';
+    }
     if (teamName.trim().length < 2) {
       nextErrors.teamName = 'Enter a team name (at least 2 characters).';
+    }
+    if (domain.trim().length < 2) {
+      nextErrors.domain = 'Enter your project domain (at least 2 characters).';
+    }
+    if (projectType.trim().length < 2) {
+      nextErrors.projectType = 'Specify whether this project is Software or Hardware.';
     }
     if (leadName.trim().length < 2) {
       nextErrors.leadName = 'Enter the team lead full name.';
@@ -187,16 +206,25 @@ export function HackathonDetailPage() {
     const created = submitHackathonApplication({
       hackathonId: hackathon.id,
       hackathonTitle: hackathonName,
+      hackathonUrl,
+      teamFinderDeadline,
+      otherInfo,
       teamName,
       leadName,
       leadEmail,
-      track: track || (hasItems(hackathon.tracks) ? hackathon.tracks[0] : 'General'),
+      domain,
+      projectType,
       memberCount,
       pitch,
     });
 
     setSubmittedApp(created);
+    setHackathonUrl('');
+    setTeamFinderDeadline('');
+    setOtherInfo('');
     setTeamName('');
+    setDomain('');
+    setProjectType('');
     setPitch('');
     setErrors({});
     showToast({
@@ -265,15 +293,36 @@ export function HackathonDetailPage() {
               <h1 className="detail-title">{hackathonName}</h1>
             </div>
 
-            <div className="detail-hero-actions">
-              <button
-                type="button"
-                className="btn btn-primary"
-                onClick={handleOpenRegister}
-              >
-                {existingUserApp ? 'Register Another Team' : 'Register'}
-              </button>
-            </div>
+            {isStudent && (
+              <div className="detail-hero-actions">
+                <button
+                  type="button"
+                  className="btn btn-primary"
+                  onClick={handleOpenRegister}
+                >
+                  {existingUserApp ? 'Register Another Team' : 'Register'}
+                </button>
+                {existingUserApp && (
+                  <button
+                    type="button"
+                    className="btn btn-outline"
+                    onClick={() => {
+                      deleteHackathonApplication(existingUserApp.id);
+                      if (submittedApp?.id === existingUserApp.id) {
+                        setSubmittedApp(null);
+                      }
+                      showToast({
+                        type: 'info',
+                        title: 'Application deleted',
+                        message: `Application for team "${existingUserApp.teamName}" was removed.`,
+                      });
+                    }}
+                  >
+                    Delete Application
+                  </button>
+                )}
+              </div>
+            )}
           </header>
 
           {hasText(hackathon.description) && (
@@ -390,7 +439,7 @@ export function HackathonDetailPage() {
             </section>
           )}
 
-          {showRegisterForm && (
+          {isStudent && showRegisterForm && (
             <section
               ref={registerSectionRef}
               className="detail-register-panel"
@@ -414,7 +463,9 @@ export function HackathonDetailPage() {
                   <h3>Team Registration Received</h3>
                   <p>
                     Team <strong>{submittedApp.teamName}</strong> ({submittedApp.memberCount}{' '}
-                    members) has been registered under track <strong>{submittedApp.track}</strong>.
+                    members) has been registered under domain{' '}
+                    <strong>{submittedApp.domain || submittedApp.track}</strong>
+                    {submittedApp.projectType ? ` (${submittedApp.projectType})` : ''}.
                   </p>
                   <button
                     type="button"
@@ -436,6 +487,51 @@ export function HackathonDetailPage() {
                       </ul>
                     </div>
                   )}
+
+                  <div className="form-field">
+                    <label htmlFor="detail-hack-url" className="form-label">
+                      Hackathon URL / Link <span className="field-optional">(Optional)</span>
+                    </label>
+                    <input
+                      ref={fieldRefs.hackathonUrl}
+                      id="detail-hack-url"
+                      type="url"
+                      className={`form-input ${errors.hackathonUrl ? 'input-invalid' : ''}`}
+                      value={hackathonUrl}
+                      onChange={(e) => setHackathonUrl(e.target.value)}
+                      aria-invalid={Boolean(errors.hackathonUrl)}
+                      aria-describedby={errors.hackathonUrl ? 'detail-hack-url-err' : undefined}
+                      placeholder="https://hackathon-portal.example.com"
+                    />
+                    {errors.hackathonUrl && (
+                      <span id="detail-hack-url-err" className="field-error">
+                        {errors.hackathonUrl}
+                      </span>
+                    )}
+                  </div>
+
+                  <div className="form-field">
+                    <label htmlFor="detail-hack-team-deadline" className="form-label">
+                      Deadline
+                    </label>
+                    <input
+                      ref={fieldRefs.teamFinderDeadline}
+                      id="detail-hack-team-deadline"
+                      type="date"
+                      className={`form-input ${errors.teamFinderDeadline ? 'input-invalid' : ''}`}
+                      value={teamFinderDeadline}
+                      onChange={(e) => setTeamFinderDeadline(e.target.value)}
+                      aria-invalid={Boolean(errors.teamFinderDeadline)}
+                      aria-describedby={
+                        errors.teamFinderDeadline ? 'detail-hack-deadline-err' : undefined
+                      }
+                    />
+                    {errors.teamFinderDeadline && (
+                      <span id="detail-hack-deadline-err" className="field-error">
+                        {errors.teamFinderDeadline}
+                      </span>
+                    )}
+                  </div>
 
                   <div className="two-col-grid">
                     <div className="form-field">
@@ -460,24 +556,48 @@ export function HackathonDetailPage() {
                       )}
                     </div>
 
-                    {hasItems(hackathon.tracks) && (
-                      <div className="form-field">
-                        <label htmlFor="detail-hack-track" className="form-label">
-                          Selected Track
-                        </label>
-                        <select
-                          id="detail-hack-track"
-                          className="form-select"
-                          value={track}
-                          onChange={(e) => setTrack(e.target.value)}
-                        >
-                          {hackathon.tracks.map((tr) => (
-                            <option key={tr} value={tr}>
-                              {tr}
-                            </option>
-                          ))}
-                        </select>
-                      </div>
+                    <div className="form-field">
+                      <label htmlFor="detail-hack-domain" className="form-label">
+                        Domain
+                      </label>
+                      <input
+                        ref={fieldRefs.domain}
+                        id="detail-hack-domain"
+                        type="text"
+                        className={`form-input ${errors.domain ? 'input-invalid' : ''}`}
+                        value={domain}
+                        onChange={(e) => setDomain(e.target.value)}
+                        aria-invalid={Boolean(errors.domain)}
+                        aria-describedby={errors.domain ? 'detail-hack-domain-err' : undefined}
+                        placeholder="e.g. Campus Sustainability, Healthcare, EdTech"
+                      />
+                      {errors.domain && (
+                        <span id="detail-hack-domain-err" className="field-error">
+                          {errors.domain}
+                        </span>
+                      )}
+                    </div>
+                  </div>
+
+                  <div className="form-field">
+                    <label htmlFor="detail-hack-project-type" className="form-label">
+                      Software / Hardware
+                    </label>
+                    <input
+                      ref={fieldRefs.projectType}
+                      id="detail-hack-project-type"
+                      type="text"
+                      className={`form-input ${errors.projectType ? 'input-invalid' : ''}`}
+                      value={projectType}
+                      onChange={(e) => setProjectType(e.target.value)}
+                      aria-invalid={Boolean(errors.projectType)}
+                      aria-describedby={errors.projectType ? 'detail-hack-type-err' : undefined}
+                      placeholder="Software or Hardware"
+                    />
+                    {errors.projectType && (
+                      <span id="detail-hack-type-err" className="field-error">
+                        {errors.projectType}
+                      </span>
                     )}
                   </div>
 
@@ -569,6 +689,20 @@ export function HackathonDetailPage() {
                         {errors.pitch}
                       </span>
                     )}
+                  </div>
+
+                  <div className="form-field">
+                    <label htmlFor="detail-hack-other-info" className="form-label">
+                      Other Information <span className="field-optional">(Optional)</span>
+                    </label>
+                    <textarea
+                      id="detail-hack-other-info"
+                      className="form-textarea"
+                      rows={2}
+                      value={otherInfo}
+                      onChange={(e) => setOtherInfo(e.target.value)}
+                      placeholder="Add venue, mode (online/offline), eligibility notes, or extra links if required..."
+                    />
                   </div>
 
                   <div>

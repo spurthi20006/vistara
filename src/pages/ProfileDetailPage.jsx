@@ -3,7 +3,7 @@ import { PageMeta } from '../components/PageMeta';
 import { CopyButton } from '../components/CopyButton';
 import { ProfessionalLinksSection } from '../components/ProfessionalLinksSection';
 import { useAppData } from '../context/AppDataContext';
-import { formatLastUpdated } from '../utils/dateFormat';
+import { formatLastUpdated, isTeammateRequestActive } from '../utils/dateFormat';
 import './ProfileDetailPage.css';
 
 export function ProfileDetailPage({ kind }) {
@@ -132,19 +132,26 @@ export function ProfileDetailPage({ kind }) {
             </section>
           )}
 
-          {kind === 'student' && currentUser?.role !== 'alumni' && (
+          {kind === 'student' && currentUser?.role !== 'alumni' && isTeammateRequestActive(person) && (
             <section aria-labelledby="hackathon-status-heading">
               <h2 id="hackathon-status-heading" className="section-subheading">
-                Hackathon Teammate Compatibility
+                Looking for Teammates
               </h2>
               <div className="hackathon-status-card">
                 <div className="status-info">
-                  <span className={`tag ${person.lookingForTeam ? 'badge-success' : 'badge-warning'}`}>
-                    {person.lookingForTeam ? '🟢 Looking for Teammates' : '⚪ Team Formed / Inactive'}
+                  <span className="tag badge-success">
+                    🟢 Looking for Teammates
                   </span>
                   <p>
-                    Target Track:{' '}
+                    Domain:{' '}
                     <strong>{person.preferredTrack || 'Campus Sustainability'}</strong>
+                  </p>
+                  {person.teammateNote && (
+                    <p className="card-muted">{person.teammateNote}</p>
+                  )}
+                  <p>
+                    <strong>Deadline:</strong>{' '}
+                    {formatLastUpdated(person.teammateDeadline)}
                   </p>
                 </div>
                 <div className="status-actions">

@@ -5,7 +5,12 @@ import { CopyButton } from '../components/CopyButton';
 import { ProfessionalLinksSection } from '../components/ProfessionalLinksSection';
 import { useAppData } from '../context/AppDataContext';
 import { useToast } from '../hooks/useToast';
-import { formatLastUpdated } from '../utils/dateFormat';
+import {
+  formatLastUpdated,
+  getLocalTodayIso,
+  isDeadlineExpired,
+  isTeammateRequestActive,
+} from '../utils/dateFormat';
 import {
   validateLinkedInUrl,
   validateGitHubUrl,
@@ -33,13 +38,6 @@ const STUDENT_YEAR_OPTIONS = [
   '4th Year B.E',
   'M.Tech',
   'Ph.D.',
-];
-
-const HACKATHON_TRACK_OPTIONS = [
-  'Campus Sustainability',
-  'Accessible EdTech',
-  'Smart Hardware',
-  'Open Innovation',
 ];
 
 function buildFormFromUser(user) {
@@ -81,6 +79,8 @@ function buildFormFromUser(user) {
       : '',
     lookingForTeam: Boolean(user?.lookingForTeam),
     preferredTrack: user?.preferredTrack || 'Campus Sustainability',
+    teammateDeadline: user?.teammateDeadline || '',
+    teammateNote: user?.teammateNote || '',
     bio: user?.bio || '',
   };
 }
@@ -137,6 +137,15 @@ export function MyProfilePage() {
     description: '',
   });
 
+  // Student: Ask / Search for Teammates modal with mandatory deadline
+  const [isTeammateModalOpen, setIsTeammateModalOpen] = useState(false);
+  const [teammateForm, setTeammateForm] = useState({
+    domain: currentUser?.preferredTrack || 'Campus Sustainability',
+    note: currentUser?.teammateNote || '',
+    deadline: currentUser?.teammateDeadline || '',
+  });
+  const [teammateError, setTeammateError] = useState('');
+
   // Alumni: + Post state with media attachments (photo, video, file)
   const [isAlumniPostOpen, setIsAlumniPostOpen] = useState(false);
   const [alumniPostForm, setAlumniPostForm] = useState({
@@ -160,6 +169,7 @@ export function MyProfilePage() {
     githubUrl: useRef(null),
     portfolioUrl: useRef(null),
     resumeUrl: useRef(null),
+    teammateDeadline: useRef(null),
     bio: useRef(null),
   };
 
@@ -299,6 +309,13 @@ export function MyProfilePage() {
         const resErr = validateResumeUrl(formState.resumeUrl);
         if (resErr) nextErrors.resumeUrl = resErr;
       }
+      if (formState.lookingForTeam) {
+        if (!formState.teammateDeadline) {
+          nextErrors.teammateDeadline = 'Mention a deadline for your teammate search.';
+        } else if (isDeadlineExpired(formState.teammateDeadline)) {
+          nextErrors.teammateDeadline = 'Deadline must be today or a future date.';
+        }
+      }
     }
 
     return nextErrors;
@@ -372,7 +389,9 @@ export function MyProfilePage() {
       interests: parsedInterests,
       mentorshipTopics: parsedTopics,
       lookingForTeam: formState.lookingForTeam,
-      preferredTrack: formState.preferredTrack,
+      preferredTrack: formState.preferredTrack.trim() || 'Campus Sustainability',
+      teammateDeadline: formState.lookingForTeam ? formState.teammateDeadline : '',
+      teammateNote: formState.lookingForTeam ? formState.teammateNote.trim() : '',
       bio: formState.bio.trim(),
       certificates,
       experiences,
@@ -388,6 +407,56 @@ export function MyProfilePage() {
       type: 'success',
       title: 'Profile updated',
       message: 'Your changes have been saved and are now displayed on your profile.',
+    });
+  };
+
+  const openTeammateModal = () => {
+    const active = isTeammateRequestActive(currentUser);
+    setTeammateForm({
+      domain: currentUser?.preferredTrack || 'Campus Sustainability',
+      note: active ? currentUser?.teammateNote || '' : '',
+      deadline: active ? currentUser?.teammateDeadline || '' : '',
+    });
+    setTeammateError('');
+    setIsTeammateModalOpen(true);
+  };
+
+  const handleSaveTeammateRequest = (e) => {
+    e.preventDefault();
+    if (!teammateForm.deadline) {
+      setTeammateError('Please mention a deadline for your teammate search.');
+      return;
+    }
+    if (isDeadlineExpired(teammateForm.deadline)) {
+      setTeammateError('Deadline must be today or a future date.');
+      return;
+    }
+    updateCurrentUserProfile({
+      lookingForTeam: true,
+      preferredTrack: teammateForm.domain.trim() || 'Campus Sustainability',
+      teammateNote: teammateForm.note.trim(),
+      teammateDeadline: teammateForm.deadline,
+    });
+    setTeammateError('');
+    setIsTeammateModalOpen(false);
+    showToast({
+      type: 'success',
+      title: 'Teammate request posted',
+      message: `Visible on your student profile until ${formatLastUpdated(teammateForm.deadline)}.`,
+    });
+  };
+
+  const handleClearTeammateRequest = () => {
+    updateCurrentUserProfile({
+      lookingForTeam: false,
+      teammateDeadline: '',
+      teammateNote: '',
+    });
+    setIsTeammateModalOpen(false);
+    showToast({
+      type: 'info',
+      title: 'Teammate request removed',
+      message: 'Your teammate search request is no longer visible.',
     });
   };
 
@@ -636,7 +705,7 @@ export function MyProfilePage() {
             </>
           ) : (
             <div className="profile-toolbar-actions">
-              {isAlumni && (
+              {isAlumni ? (
                 <button
                   type="button"
                   className="btn btn-outline btn-sm btn-alumni-post"
@@ -644,6 +713,16 @@ export function MyProfilePage() {
                   aria-label="Create alumni broadcast post"
                 >
                   + Post
+                </button>
+              ) : (
+                <button
+                  type="button"
+                  className="btn btn-outline btn-sm"
+                  onClick={openTeammateModal}
+                >
+                  {isTeammateRequestActive(currentUser)
+                    ? 'Update Teammate Search'
+                    : '+ Ask for Teammates'}
                 </button>
               )}
               <button
@@ -799,25 +878,26 @@ export function MyProfilePage() {
                 </section>
               )}
 
-              {!isAlumni && (
+              {!isAlumni && isTeammateRequestActive(currentUser) && (
                 <section aria-labelledby="view-hackathon-status-heading">
                   <h3 id="view-hackathon-status-heading" className="section-subheading">
-                    Hackathon Teammate Availability
+                    Looking for Teammates
                   </h3>
                   <div className="hackathon-status-card">
                     <div className="status-info">
-                      <span
-                        className={`tag ${
-                          currentUser.lookingForTeam ? 'badge-success' : 'badge-warning'
-                        }`}
-                      >
-                        {currentUser.lookingForTeam
-                          ? '🟢 Looking for Teammates'
-                          : '⚪ Team Formed / Inactive'}
+                      <span className="tag badge-success">
+                        🟢 Looking for Teammates
                       </span>
                       <p>
-                        Preferred Track:{' '}
+                        Domain:{' '}
                         <strong>{currentUser.preferredTrack || 'Campus Sustainability'}</strong>
+                      </p>
+                      {currentUser.teammateNote && (
+                        <p className="card-muted">{currentUser.teammateNote}</p>
+                      )}
+                      <p>
+                        <strong>Deadline:</strong>{' '}
+                        {formatLastUpdated(currentUser.teammateDeadline)}
                       </p>
                     </div>
                   </div>
@@ -1340,38 +1420,88 @@ export function MyProfilePage() {
 
                   <div className="form-field">
                     <label htmlFor="prof-pref-track" className="form-label">
-                      Preferred Hackathon Track
+                      Preferred Domain
                     </label>
-                    <select
+                    <input
                       id="prof-pref-track"
-                      className="form-select"
+                      type="text"
+                      className="form-input"
+                      placeholder="e.g. Campus Sustainability, Healthcare, EdTech"
                       value={formState.preferredTrack}
                       onChange={(e) =>
                         setFormState({ ...formState, preferredTrack: e.target.value })
                       }
-                    >
-                      {HACKATHON_TRACK_OPTIONS.map((tr) => (
-                        <option key={tr} value={tr}>
-                          {tr}
-                        </option>
-                      ))}
-                    </select>
+                    />
                   </div>
                 </div>
               )}
 
               {!isAlumni && (
-                <div className="form-field">
-                  <label className="profile-checkbox-row">
-                    <input
-                      type="checkbox"
-                      checked={formState.lookingForTeam}
-                      onChange={(e) =>
-                        setFormState({ ...formState, lookingForTeam: e.target.checked })
-                      }
-                    />
-                    <span>Looking for Hackathon Teammates</span>
-                  </label>
+                <div className="profile-edit-subcard">
+                  <div className="form-field">
+                    <label className="profile-checkbox-row">
+                      <input
+                        type="checkbox"
+                        checked={formState.lookingForTeam}
+                        onChange={(e) =>
+                          setFormState({ ...formState, lookingForTeam: e.target.checked })
+                        }
+                      />
+                      <span>Looking for Hackathon Teammates</span>
+                    </label>
+                  </div>
+
+                  {formState.lookingForTeam && (
+                    <div className="two-col-grid">
+                      <div className="form-field">
+                        <label htmlFor="prof-teammate-deadline" className="form-label">
+                          Teammate Search Deadline <span className="field-required">*</span>
+                        </label>
+                        <input
+                          ref={refs.teammateDeadline}
+                          id="prof-teammate-deadline"
+                          type="date"
+                          min={getLocalTodayIso()}
+                          className={`form-input ${errors.teammateDeadline ? 'input-invalid' : ''}`}
+                          value={formState.teammateDeadline}
+                          onChange={(e) =>
+                            setFormState({ ...formState, teammateDeadline: e.target.value })
+                          }
+                          aria-invalid={Boolean(errors.teammateDeadline)}
+                          aria-describedby={
+                            errors.teammateDeadline ? 'prof-teammate-deadline-err' : undefined
+                          }
+                        />
+                        {formState.teammateDeadline &&
+                          isDeadlineExpired(formState.teammateDeadline) && (
+                            <span className="field-error">
+                              Previous deadline has passed—your teammate request is hidden until you set a future deadline.
+                            </span>
+                          )}
+                        {errors.teammateDeadline && (
+                          <span id="prof-teammate-deadline-err" className="field-error">
+                            {errors.teammateDeadline}
+                          </span>
+                        )}
+                      </div>
+
+                      <div className="form-field">
+                        <label htmlFor="prof-teammate-note" className="form-label">
+                          Looking For (Skills / Role Note)
+                        </label>
+                        <input
+                          id="prof-teammate-note"
+                          type="text"
+                          className="form-input"
+                          placeholder="e.g. Need React UI or ESP32 hardware teammate"
+                          value={formState.teammateNote}
+                          onChange={(e) =>
+                            setFormState({ ...formState, teammateNote: e.target.value })
+                          }
+                        />
+                      </div>
+                    </div>
+                  )}
                 </div>
               )}
 
@@ -2079,6 +2209,109 @@ export function MyProfilePage() {
           </footer>
         </article>
       </div>
+
+      {/* Student Only: Ask / Search for Teammates Modal */}
+      {!isAlumni && isTeammateModalOpen && (
+        <div
+          className="modal-backdrop"
+          role="dialog"
+          aria-modal="true"
+          aria-labelledby="modal-teammate-title"
+        >
+          <div className="modal-content card">
+            <div className="modal-header">
+              <h3 id="modal-teammate-title">Ask / Search for Teammates</h3>
+              <button
+                type="button"
+                className="modal-close-btn"
+                onClick={() => setIsTeammateModalOpen(false)}
+                aria-label="Close modal"
+              >
+                &times;
+              </button>
+            </div>
+            <form onSubmit={handleSaveTeammateRequest} className="modal-form" noValidate>
+              <div className="form-group">
+                <label htmlFor="tm-domain" className="form-label">
+                  Domain
+                </label>
+                <input
+                  id="tm-domain"
+                  type="text"
+                  className="form-input"
+                  placeholder="e.g. Campus Sustainability, Healthcare, EdTech"
+                  value={teammateForm.domain}
+                  onChange={(e) =>
+                    setTeammateForm({ ...teammateForm, domain: e.target.value })
+                  }
+                />
+              </div>
+
+              <div className="form-group">
+                <label htmlFor="tm-note" className="form-label">
+                  Teammates / Skills Needed
+                </label>
+                <textarea
+                  id="tm-note"
+                  className="form-textarea"
+                  rows={3}
+                  placeholder="Describe the role or skills you are looking for (e.g. React frontend, ML, IoT)..."
+                  value={teammateForm.note}
+                  onChange={(e) =>
+                    setTeammateForm({ ...teammateForm, note: e.target.value })
+                  }
+                />
+              </div>
+
+              <div className="form-group">
+                <label htmlFor="tm-deadline" className="form-label">
+                  Deadline *
+                </label>
+                <input
+                  id="tm-deadline"
+                  type="date"
+                  min={getLocalTodayIso()}
+                  required
+                  className={`form-input ${teammateError ? 'input-invalid' : ''}`}
+                  value={teammateForm.deadline}
+                  onChange={(e) => {
+                    setTeammateForm({ ...teammateForm, deadline: e.target.value });
+                    if (teammateError) setTeammateError('');
+                  }}
+                />
+                <p className="card-muted" style={{ fontSize: '0.82rem', marginTop: '0.35rem' }}>
+                  After this deadline date passes, your teammate request will automatically stop being visible on your student profile.
+                </p>
+                {teammateError && (
+                  <span className="field-error">{teammateError}</span>
+                )}
+              </div>
+
+              <div className="modal-actions">
+                {isTeammateRequestActive(currentUser) && (
+                  <button
+                    type="button"
+                    className="btn btn-danger btn-sm"
+                    onClick={handleClearTeammateRequest}
+                  >
+                    Stop Searching
+                  </button>
+                )}
+                <button
+                  type="button"
+                  className="btn btn-outline"
+                  onClick={() => setIsTeammateModalOpen(false)}
+                >
+                  Cancel
+                </button>
+                <button type="submit" className="btn btn-primary">
+                  Save Request
+                </button>
+              </div>
+            </form>
+          </div>
+        </div>
+      )}
 
       {/* Alumni Post Composer Modal */}
       {isAlumni && isAlumniPostOpen && (

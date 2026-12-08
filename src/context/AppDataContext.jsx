@@ -19,6 +19,21 @@ import {
   INITIAL_HACKATHON_APPLICATIONS,
 } from '../data/mockData';
 
+export function isApplicationOwner(app, user) {
+  if (!app || !user) return false;
+  if (app.submittedById) {
+    return app.submittedById === user.id;
+  }
+  return (
+    (Boolean(app.leadEmail) &&
+      Boolean(user.email) &&
+      app.leadEmail.toLowerCase() === user.email.toLowerCase()) ||
+    (Boolean(app.leadName) &&
+      Boolean(user.name) &&
+      app.leadName.toLowerCase() === user.name.toLowerCase())
+  );
+}
+
 const AppDataContext = createContext(null);
 
 const INITIAL_PEERS_BY_USER = {
@@ -75,6 +90,8 @@ const DEFAULT_MEMBER_PROFILES = {
     interests: ['Developer Tooling', 'Campus Transit Systems', 'Hackathons'],
     lookingForTeam: true,
     preferredTrack: 'Campus Sustainability',
+    teammateDeadline: '2026-12-31',
+    teammateNote: 'Looking for a frontend/UI or embedded hardware teammate for upcoming campus buildathons.',
     bio: 'Building real-time campus shuttle telemetry and organizing weekly peer code reviews for first-year students.',
     certificates: [
       {
@@ -224,6 +241,8 @@ export function AppDataProvider({ children }) {
         mentorshipTopics: roleKey === 'alumni' ? ['Career Guidance'] : [],
         lookingForTeam: roleKey === 'student',
         preferredTrack: 'Campus Sustainability',
+        teammateDeadline: roleKey === 'student' ? '2026-12-31' : '',
+        teammateNote: '',
         bio: 'New Vistara community member.',
         utm: payload.utm,
         updatedAt: new Date().toISOString().slice(0, 10),
@@ -558,6 +577,8 @@ export function AppDataProvider({ children }) {
       portfolioUrl: studentInput.portfolioUrl || 'https://vistara.edu.in',
       lookingForTeam: studentInput.lookingForTeam ?? true,
       preferredTrack: studentInput.preferredTrack || 'Campus Sustainability',
+      teammateDeadline: studentInput.teammateDeadline || '2026-12-31',
+      teammateNote: studentInput.teammateNote || '',
       bio: studentInput.bio ? studentInput.bio.trim() : 'Enthusiastic engineering student eager to collaborate on projects.',
       certificates: studentInput.certificates || [],
       experiences: studentInput.experiences || [],
@@ -715,28 +736,48 @@ export function AppDataProvider({ children }) {
   );
 
   const submitHackathonApplication = useCallback((appInput) => {
+    const chosenDomain = (appInput.domain || appInput.track || '').trim();
     const newApp = {
       id: `app-${Date.now()}`,
-      hackathonId: appInput.hackathonId,
-      hackathonTitle: appInput.hackathonTitle,
+      hackathonId: appInput.hackathonId || `custom-${Date.now()}`,
+      hackathonTitle: appInput.hackathonTitle.trim(),
+      hackathonUrl: (appInput.hackathonUrl || '').trim(),
+      teamFinderDeadline: appInput.teamFinderDeadline || '',
+      otherInfo: (appInput.otherInfo || '').trim(),
       teamName: appInput.teamName.trim(),
       leadName: appInput.leadName.trim(),
       leadEmail: appInput.leadEmail.trim(),
-      track: appInput.track,
+      track: chosenDomain,
+      domain: chosenDomain,
+      projectType: (appInput.projectType || '').trim(),
       memberCount: Number(appInput.memberCount),
       pitch: appInput.pitch.trim(),
       status: 'Pending',
+      submittedById: currentUser?.id || '',
       submittedAt: new Date().toISOString().slice(0, 10),
     };
     setApplications((prev) => [newApp, ...prev]);
     return newApp;
-  }, []);
+  }, [currentUser]);
 
   const updateApplicationStatus = useCallback((applicationId, nextStatus) => {
     setApplications((prev) =>
       prev.map((app) => (app.id === applicationId ? { ...app, status: nextStatus } : app))
     );
   }, []);
+
+  const deleteHackathonApplication = useCallback(
+    (applicationId) => {
+      setApplications((prev) => {
+        const target = prev.find((app) => app.id === applicationId);
+        if (target && !isApplicationOwner(target, currentUser)) {
+          return prev;
+        }
+        return prev.filter((app) => app.id !== applicationId);
+      });
+    },
+    [currentUser]
+  );
 
   const peers = useMemo(() => {
     if (!currentUser?.id || !peersByUser || typeof peersByUser !== 'object') {
@@ -907,6 +948,7 @@ export function AppDataProvider({ children }) {
       applications,
       submitHackathonApplication,
       updateApplicationStatus,
+      deleteHackathonApplication,
       toggleTeammateStatus,
       peers,
       sendPeerRequest,
@@ -954,6 +996,7 @@ export function AppDataProvider({ children }) {
       applications,
       submitHackathonApplication,
       updateApplicationStatus,
+      deleteHackathonApplication,
       toggleTeammateStatus,
       peers,
       sendPeerRequest,
