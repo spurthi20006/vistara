@@ -22,7 +22,7 @@ export function ProfileDetailPage({ kind }) {
       <section className="page-section">
         <PageMeta
           title="Profile Not Found"
-          description="The requested University Connect member profile could not be found."
+          description="The requested Vistara member profile could not be found."
         />
         <div className="container">
           <div className="card">

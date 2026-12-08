@@ -90,7 +90,7 @@ export function CommunityDetailPage() {
       <section className="page-section">
         <PageMeta
           title="Community Not Found"
-          description="The requested University Connect community could not be located."
+          description="The requested Vistara community could not be located."
         />
         <div className="container detail-page-container">
           <div className="card detail-state-card">

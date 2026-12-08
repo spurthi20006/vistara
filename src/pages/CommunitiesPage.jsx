@@ -68,7 +68,7 @@ export function CommunitiesPage() {
     <section className="page-section">
       <PageMeta
         title="Campus Communities"
-        description="Join engineering guilds, research circles, design studios, and robotics labs across University Connect."
+        description="Join engineering guilds, research circles, design studios, and robotics labs across Vistara."
       />
       <div className="container">
         <h1 className="sr-only">Campus Communities</h1>

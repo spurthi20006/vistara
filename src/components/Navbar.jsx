@@ -72,11 +72,11 @@ export function Navbar() {
   return (
     <header className={`site-header ${scrollY > 10 ? 'is-scrolled' : ''}`}>
       <div className="container navbar-top-row">
-        <Link to="/" className="navbar-brand" aria-label="University Connect home">
+        <Link to="/" className="navbar-brand" aria-label="Vistara home">
           <span className="brand-mark" aria-hidden="true">
-            UC
+            V
           </span>
-          <span className="brand-text">University Connect</span>
+          <span className="brand-text">Vistara</span>
         </Link>
 
         {currentUser && !isAuthPage && (
@@ -203,9 +203,9 @@ export function Navbar() {
             <div className="mobile-menu-header">
               <Link to="/" className="navbar-brand" onClick={closeMobileMenu}>
                 <span className="brand-mark" aria-hidden="true">
-                  UC
+                  V
                 </span>
-                <span className="brand-text">University Connect</span>
+                <span className="brand-text">Vistara</span>
               </Link>
               <button
                 type="button"

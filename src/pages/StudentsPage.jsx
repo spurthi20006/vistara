@@ -163,7 +163,7 @@ export function StudentsPage() {
     <section className="page-section">
       <PageMeta
         title="Student Profiles"
-        description="Meet active University Connect students collaborating across software engineering, AI research, embedded hardware, and product design."
+        description="Meet active Vistara students collaborating across software engineering, AI research, embedded hardware, and product design."
       />
       <div className="container">
         <h1 className="sr-only">Student Profiles</h1>
@@ -313,32 +313,31 @@ export function StudentsPage() {
                         ) : (
                           <button
                             type="button"
-                            className={`btn btn-sm ${
-                              isConnected
+                            className={`btn btn-sm ${isConnected
                                 ? 'btn-peer-connected'
                                 : isPending
-                                ? 'btn-secondary btn-peer-requested'
-                                : 'btn-primary'
-                            }`}
+                                  ? 'btn-secondary btn-peer-requested'
+                                  : 'btn-primary'
+                              }`}
                             disabled={isPending}
                             onClick={() => handlePeerClick(student)}
                             aria-label={
                               isConnected
                                 ? `Connected with ${student.name}, click to remove`
                                 : isPending
-                                ? `Connection request sent to ${student.name}`
-                                : currentUser?.role === 'student'
-                                ? `Add ${student.name} as peer`
-                                : `Connect with ${student.name}`
+                                  ? `Connection request sent to ${student.name}`
+                                  : currentUser?.role === 'student'
+                                    ? `Add ${student.name} as peer`
+                                    : `Connect with ${student.name}`
                             }
                           >
                             {isConnected
                               ? 'Connected'
                               : isPending
-                              ? 'Requested'
-                              : currentUser?.role === 'student'
-                              ? 'Add Peer'
-                              : 'Connect'}
+                                ? 'Requested'
+                                : currentUser?.role === 'student'
+                                  ? 'Add Peer'
+                                  : 'Connect'}
                           </button>
                         )}
                         {isPending && (

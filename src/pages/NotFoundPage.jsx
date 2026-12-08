@@ -7,7 +7,7 @@ export function NotFoundPage() {
     <section className="page-section">
       <PageMeta
         title="Page Not Found"
-        description="The requested University Connect page does not exist. Return to the home page to explore alumni, students, projects, and communities."
+        description="The requested Vistara page does not exist. Return to the home page to explore alumni, students, projects, and communities."
       />
       <div className="container not-found-container">
         <div className="card not-found-card">
@@ -16,7 +16,7 @@ export function NotFoundPage() {
           </span>
           <h1>Page not found</h1>
           <p className="card-muted">
-            The route you entered is not part of University Connect. Return to the campus home page
+            The route you entered is not part of Vistara. Return to the campus home page
             or use the search bar above to find alumni, students, communities, or projects.
           </p>
           <div className="not-found-actions">

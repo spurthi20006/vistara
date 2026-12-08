@@ -262,7 +262,7 @@ export function HomePage() {
     <div>
       <PageMeta
         title="Campus & Alumni Network"
-        description="University Connect unites students, alumni mentors, campus communities, student projects, and hackathons in one accessible portal."
+        description="Vistara unites students, alumni mentors, campus communities, student projects, and hackathons in one accessible portal."
       />
 
       {/* Hero Section with Total Counts */}

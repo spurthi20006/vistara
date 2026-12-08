@@ -105,7 +105,7 @@ export function QuestionsPage() {
     <section className="page-section">
       <PageMeta
         title="Campus Q&A Forum"
-        description="Ask career, internship, research, and technical questions answered by University Connect alumni and senior students."
+        description="Ask career, internship, research, and technical questions answered by Vistara alumni and senior students."
       />
       <div className="container questions-layout">
         <h1 className="sr-only">Campus Q&amp;A Forum</h1>

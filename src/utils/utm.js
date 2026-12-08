@@ -1,4 +1,4 @@
-const UTM_STORAGE_KEY = 'uc-utm-params';
+const UTM_STORAGE_KEY = 'vistara-utm-params';
 const UTM_KEYS = ['utm_source', 'utm_medium', 'utm_campaign'];
 
 export function captureUtmParams(searchString) {

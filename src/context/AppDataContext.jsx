@@ -59,7 +59,7 @@ const DEFAULT_MEMBER_PROFILES = {
   student: {
     id: 'stu-kabir-sharma',
     name: 'Kabir Sharma',
-    email: 'kabir.sharma@universityconnect.edu.in',
+    email: 'kabir.sharma@vistara.edu.in',
     role: 'student',
     roleLabel: 'Student',
     usn: '1IP22CS042',
@@ -113,7 +113,7 @@ const DEFAULT_MEMBER_PROFILES = {
   alumni: {
     id: 'alm-aarav-mehta',
     name: 'Aarav Mehta',
-    email: 'aarav.mehta@universityconnect.edu.in',
+    email: 'aarav.mehta@vistara.edu.in',
     role: 'alumni',
     roleLabel: 'Alumni Mentor',
     jobRole: 'Senior Backend Engineer',
@@ -124,7 +124,7 @@ const DEFAULT_MEMBER_PROFILES = {
     department: 'Computer Science & Engineering',
     yearOrBatch: 'Class of 2020',
     graduationYear: '2020',
-    githubUrl: 'https://github.com/aarav-mehta-uc',
+    githubUrl: 'https://github.com/aarav-mehta-vistara',
     portfolioUrl: 'https://aaravmehta.dev',
     skills: ['Distributed Systems', 'Go', 'PostgreSQL', 'Kubernetes'],
     mentorshipTopics: ['System Design Reviews', 'Backend Internships', 'Open Source Maintainer Prep'],
@@ -134,19 +134,19 @@ const DEFAULT_MEMBER_PROFILES = {
 };
 
 export function AppDataProvider({ children }) {
-  const [currentUser, setCurrentUser] = useLocalStorage('uc-current-user', null);
-  const [alumni, setAlumni] = useLocalStorage('uc-alumni-v1', INITIAL_ALUMNI);
-  const [students, setStudents] = useLocalStorage('uc-students-v1', INITIAL_STUDENTS);
+  const [currentUser, setCurrentUser] = useLocalStorage('vistara-current-user', null);
+  const [alumni, setAlumni] = useLocalStorage('vistara-alumni-v1', INITIAL_ALUMNI);
+  const [students, setStudents] = useLocalStorage('vistara-students-v1', INITIAL_STUDENTS);
   const [communities, setCommunities] = useState(INITIAL_COMMUNITIES);
   const [communityUpdates, setCommunityUpdates] = useState(INITIAL_COMMUNITY_UPDATES);
-  const [alumniPosts, setAlumniPosts] = useLocalStorage('uc-alumni-posts', INITIAL_ALUMNI_POSTS);
+  const [alumniPosts, setAlumniPosts] = useLocalStorage('vistara-alumni-posts', INITIAL_ALUMNI_POSTS);
   const [projects, setProjects] = useState(INITIAL_PROJECTS);
   const [questions, setQuestions] = useState(INITIAL_QUESTIONS);
   const [hackathons] = useState(INITIAL_HACKATHONS);
   const [applications, setApplications] = useState(INITIAL_HACKATHON_APPLICATIONS);
-  const [peersByUser, setPeersByUser] = useLocalStorage('uc-peers-by-user', INITIAL_PEERS_BY_USER);
+  const [peersByUser, setPeersByUser] = useLocalStorage('vistara-peers-by-user', INITIAL_PEERS_BY_USER);
   const [messagesByThread, setMessagesByThread] = useLocalStorage(
-    'uc-messages-by-thread',
+    'vistara-messages-by-thread',
     INITIAL_MESSAGES_BY_THREAD
   );
 
@@ -213,7 +213,7 @@ export function AppDataProvider({ children }) {
         year: payload.graduationYear || '1st Year B.E',
         graduationYear: payload.graduationYear || '2024',
         avatar: roleKey === 'alumni' ? '/images/avatar-1.webp' : '/images/avatar-5.webp',
-        githubUrl: 'https://github.com/university-connect',
+        githubUrl: 'https://github.com/vistara',
         linkedinUrl: '',
         resumeUrl: '',
         resumeName: '',
@@ -224,7 +224,7 @@ export function AppDataProvider({ children }) {
         mentorshipTopics: roleKey === 'alumni' ? ['Career Guidance'] : [],
         lookingForTeam: roleKey === 'student',
         preferredTrack: 'Campus Sustainability',
-        bio: 'New University Connect community member.',
+        bio: 'New Vistara community member.',
         utm: payload.utm,
         updatedAt: new Date().toISOString().slice(0, 10),
       };
@@ -430,8 +430,8 @@ export function AppDataProvider({ children }) {
           );
 
           try {
-            window.localStorage.setItem('uc-current-user', JSON.stringify(nextCurrentUser));
-            window.localStorage.setItem('uc-students-v1', JSON.stringify(nextStudents));
+            window.localStorage.setItem('vistara-current-user', JSON.stringify(nextCurrentUser));
+            window.localStorage.setItem('vistara-students-v1', JSON.stringify(nextStudents));
           } catch {
             reject(
               new Error(
@@ -545,7 +545,7 @@ export function AppDataProvider({ children }) {
     const newStudent = {
       id: `stu-${Date.now()}`,
       name: studentInput.name.trim(),
-      email: studentInput.email ? studentInput.email.trim() : `${studentInput.name.toLowerCase().replace(/\s+/g, '.')}@universityconnect.edu.in`,
+      email: studentInput.email ? studentInput.email.trim() : `${studentInput.name.toLowerCase().replace(/\s+/g, '.')}@vistara.edu.in`,
       role: 'student',
       roleLabel: 'Student',
       year: studentInput.year || '1st Year B.E',
@@ -555,7 +555,7 @@ export function AppDataProvider({ children }) {
       skills: Array.isArray(studentInput.skills) ? studentInput.skills : (studentInput.skillsText ? studentInput.skillsText.split(',').map((s) => s.trim()).filter(Boolean) : ['Java', 'Spring Boot']),
       interests: studentInput.interests || ['Software Engineering', 'Open Source'],
       githubUrl: studentInput.githubUrl || 'https://github.com',
-      portfolioUrl: studentInput.portfolioUrl || 'https://universityconnect.edu.in',
+      portfolioUrl: studentInput.portfolioUrl || 'https://vistara.edu.in',
       lookingForTeam: studentInput.lookingForTeam ?? true,
       preferredTrack: studentInput.preferredTrack || 'Campus Sustainability',
       bio: studentInput.bio ? studentInput.bio.trim() : 'Enthusiastic engineering student eager to collaborate on projects.',
@@ -571,7 +571,7 @@ export function AppDataProvider({ children }) {
     const newAlumni = {
       id: `alm-${Date.now()}`,
       name: alumniInput.name.trim(),
-      email: alumniInput.email ? alumniInput.email.trim() : `${alumniInput.name.toLowerCase().replace(/\s+/g, '.')}@alumni.universityconnect.edu.in`,
+      email: alumniInput.email ? alumniInput.email.trim() : `${alumniInput.name.toLowerCase().replace(/\s+/g, '.')}@alumni.vistara.edu.in`,
       role: alumniInput.jobRole || alumniInput.role || 'Senior Software Engineer',
       company: alumniInput.company || 'Tech Systems',
       graduationYear: alumniInput.graduationYear || '2023',
@@ -581,7 +581,7 @@ export function AppDataProvider({ children }) {
       skills: Array.isArray(alumniInput.skills) ? alumniInput.skills : (alumniInput.skillsText ? alumniInput.skillsText.split(',').map((s) => s.trim()).filter(Boolean) : ['Java', 'Spring Boot', 'Redis']),
       mentorshipTopics: alumniInput.mentorshipTopics || ['System Design', 'Interview Preparation', 'Career Guidance'],
       githubUrl: alumniInput.githubUrl || 'https://github.com',
-      portfolioUrl: alumniInput.portfolioUrl || 'https://universityconnect.edu.in',
+      portfolioUrl: alumniInput.portfolioUrl || 'https://vistara.edu.in',
       bio: alumniInput.bio ? alumniInput.bio.trim() : 'Alumni mentor happy to guide students with career planning and interview prep.',
       updatedAt: new Date().toISOString().slice(0, 10),
     };

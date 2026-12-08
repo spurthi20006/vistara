@@ -3,7 +3,7 @@ import { useToast } from '../hooks/useToast';
 import './CookieBanner.css';
 
 export function CookieBanner() {
-  const [consent, setConsent] = useLocalStorage('uc-cookie-consent', null);
+  const [consent, setConsent] = useLocalStorage('vistara-cookie-consent', null);
   const { showToast } = useToast();
 
   if (consent === 'accepted' || consent === 'declined') {
@@ -30,7 +30,7 @@ export function CookieBanner() {
     >
       <div className="container cookie-banner-inner">
         <p className="cookie-banner-text">
-          University Connect uses local storage for your theme preference, session state, and
+          Vistara uses local storage for your theme preference, session state, and
           campus portal usability. Choose whether to accept optional analytics cookies.
         </p>
         <div className="cookie-banner-actions">

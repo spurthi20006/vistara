@@ -168,7 +168,7 @@ export function AlumniPage() {
     <section className="page-section">
       <PageMeta
         title="Alumni Directory"
-        description="Connect with University Connect alumni working across engineering, VLSI, product design, and machine learning research."
+        description="Connect with Vistara alumni working across engineering, VLSI, product design, and machine learning research."
       />
       <div className="container">
         <h1 className="sr-only">Alumni Directory</h1>
@@ -305,21 +305,20 @@ export function AlumniPage() {
                         ) : (
                           <button
                             type="button"
-                            className={`btn btn-sm ${
-                              isConnected
+                            className={`btn btn-sm ${isConnected
                                 ? 'btn-peer-connected'
                                 : isPending
-                                ? 'btn-secondary btn-peer-requested'
-                                : 'btn-primary'
-                            }`}
+                                  ? 'btn-secondary btn-peer-requested'
+                                  : 'btn-primary'
+                              }`}
                             disabled={isPending}
                             onClick={() => handleConnectClick(person)}
                             aria-label={
                               isConnected
                                 ? `Connected with ${person.name}, click to remove`
                                 : isPending
-                                ? `Connection request sent to ${person.name}`
-                                : `Connect with ${person.name}`
+                                  ? `Connection request sent to ${person.name}`
+                                  : `Connect with ${person.name}`
                             }
                           >
                             {isConnected ? 'Connected' : isPending ? 'Requested' : 'Connect'}

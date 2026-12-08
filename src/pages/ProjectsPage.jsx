@@ -349,7 +349,7 @@ export function ProjectsPage() {
                       onChange={(e) => setFormData({ ...formData, githubUrl: e.target.value })}
                       aria-invalid={Boolean(errors.githubUrl)}
                       aria-describedby={errors.githubUrl ? 'proj-github-err' : undefined}
-                      placeholder="https://github.com/university-connect/library-seats"
+                      placeholder="https://github.com/vistara/library-seats"
                     />
                     {errors.githubUrl && (
                       <span id="proj-github-err" className="field-error">
@@ -371,7 +371,7 @@ export function ProjectsPage() {
                       onChange={(e) => setFormData({ ...formData, deploymentUrl: e.target.value })}
                       aria-invalid={Boolean(errors.deploymentUrl)}
                       aria-describedby={errors.deploymentUrl ? 'proj-deploy-err' : undefined}
-                      placeholder="https://seats.universityconnect.edu.in"
+                      placeholder="https://seats.vistara.edu.in"
                     />
                     {errors.deploymentUrl && (
                       <span id="proj-deploy-err" className="field-error">
@@ -512,7 +512,7 @@ export function ProjectsPage() {
         title="Delete project?"
         message={
           pendingDelete
-            ? `Permanently delete "${pendingDelete.title}" from the University Connect showcase? This action cannot be undone.`
+            ? `Permanently delete "${pendingDelete.title}" from the Vistara showcase? This action cannot be undone.`
             : ''
         }
         confirmLabel="Delete Project"

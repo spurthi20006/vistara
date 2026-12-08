@@ -187,7 +187,7 @@ export function MyProfilePage() {
       <section className="page-section">
         <PageMeta
           title="Sign In Required"
-          description="Sign in to view and edit your University Connect member profile."
+          description="Sign in to view and edit your Vistara member profile."
         />
         <div className="container profile-detail-container">
           <div className="card">
@@ -608,7 +608,7 @@ export function MyProfilePage() {
     <section className="page-section">
       <PageMeta
         title="My Profile"
-        description="View and edit your University Connect campus profile, personal details, skills, and links."
+        description="View and edit your Vistara campus profile, personal details, skills, and links."
       />
       <div className="container profile-detail-container">
         <h1 className="sr-only">My Profile</h1>

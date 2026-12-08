@@ -136,7 +136,7 @@ export function HackathonsPage() {
     <section className="page-section">
       <PageMeta
         title="Campus Hackathons"
-        description="Apply with your student team to upcoming University Connect hackathons and review coordinator application statuses."
+        description="Apply with your student team to upcoming Vistara hackathons and review coordinator application statuses."
       />
       <div className="container hackathons-layout">
         <h1 className="sr-only">Campus Hackathons</h1>
@@ -273,7 +273,7 @@ export function HackathonsPage() {
                     onChange={(e) => setLeadEmail(e.target.value)}
                     aria-invalid={Boolean(errors.leadEmail)}
                     aria-describedby={errors.leadEmail ? 'hack-email-err' : undefined}
-                    placeholder="kabir.sharma@universityconnect.edu.in"
+                    placeholder="kabir.sharma@vistara.edu.in"
                   />
                   {errors.leadEmail && (
                     <span id="hack-email-err" className="field-error">

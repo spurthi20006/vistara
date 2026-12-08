@@ -148,7 +148,7 @@ export function MessagesPage() {
     <section className="page-section">
       <PageMeta
         title="Messages"
-        description="Direct messaging and conversation history between students and alumni on University Connect."
+        description="Direct messaging and conversation history between students and alumni on Vistara."
       />
       <div className="container">
         <h1 className="sr-only">Messages</h1>

@@ -61,7 +61,7 @@ export function LoginPage() {
     <section className="page-section">
       <PageMeta
         title="Member Login"
-        description="Sign in to University Connect as a student or alumni mentor."
+        description="Sign in to Vistara as a student or alumni mentor."
       />
       <div className="container auth-container">
         <div className="card auth-card">
@@ -113,7 +113,7 @@ export function LoginPage() {
                     onChange={(e) => setEmail(e.target.value)}
                     aria-invalid={Boolean(errors.email)}
                     aria-describedby={errors.email ? 'login-email-err' : undefined}
-                    placeholder="kabir.sharma@universityconnect.edu.in"
+                    placeholder="kabir.sharma@vistara.edu.in"
                   />
                   {errors.email && (
                     <span id="login-email-err" className="field-error">
@@ -140,7 +140,7 @@ export function LoginPage() {
               </form>
 
               <p className="auth-switch-link">
-                New to campus? <Link to="/register">Create a University Connect account</Link>
+                New to campus? <Link to="/register">Create a Vistara account</Link>
               </p>
         </div>
       </div>

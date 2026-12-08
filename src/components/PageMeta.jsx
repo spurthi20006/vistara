@@ -1,7 +1,7 @@
 import { Helmet } from 'react-helmet-async';
 
 export function PageMeta({ title, description }) {
-  const fullTitle = title ? `${title} | University Connect` : 'University Connect | Campus & Alumni Network';
+  const fullTitle = title ? `${title} | Vistara` : 'Vistara | Campus & Alumni Network';
   const metaDescription =
     description ||
     'Connect with university alumni mentors, fellow students, campus communities, collaborative projects, and hackathons.';

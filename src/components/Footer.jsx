@@ -15,11 +15,11 @@ export function Footer() {
     <footer className="site-footer">
       <div className="container footer-grid">
         <div className="footer-brand-col">
-          <Link to="/" className="footer-logo-link" aria-label="University Connect home">
+          <Link to="/" className="footer-logo-link" aria-label="Vistara home">
             <span className="brand-mark" aria-hidden="true">
-              UC
+              V
             </span>
-            <span className="footer-brand-name">University Connect</span>
+            <span className="footer-brand-name">Vistara</span>
           </Link>
           <p className="footer-tagline">
             Bridging students, alumni mentors, campus communities, and student-led innovation

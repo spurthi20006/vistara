@@ -1,6 +1,6 @@
 import { useState, useEffect, useCallback } from 'react';
 
-const THEME_STORAGE_KEY = 'uc-theme';
+const THEME_STORAGE_KEY = 'vistara-theme';
 
 function getInitialTheme() {
   try {

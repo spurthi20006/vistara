@@ -106,7 +106,7 @@ export function HackathonDetailPage() {
       <section className="page-section">
         <PageMeta
           title="Hackathon Not Found"
-          description="The requested University Connect hackathon could not be found."
+          description="The requested Vistara hackathon could not be found."
         />
         <div className="container detail-page-container">
           <div className="card detail-state-card">
@@ -517,7 +517,7 @@ export function HackathonDetailPage() {
                         onChange={(e) => setLeadEmail(e.target.value)}
                         aria-invalid={Boolean(errors.leadEmail)}
                         aria-describedby={errors.leadEmail ? 'detail-hack-email-err' : undefined}
-                        placeholder="kabir.sharma@universityconnect.edu.in"
+                        placeholder="kabir.sharma@vistara.edu.in"
                       />
                       {errors.leadEmail && (
                         <span id="detail-hack-email-err" className="field-error">
