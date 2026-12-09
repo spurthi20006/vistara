@@ -2102,7 +2102,7 @@ export function MyProfilePage() {
                             id="exp-new-company"
                             type="text"
                             className="form-input"
-                            placeholder="e.g. Indraprastha Transit Labs"
+                            placeholder="e.g. BIET Transit Labs"
                             value={newExp.company}
                             onChange={(e) => setNewExp({ ...newExp, company: e.target.value })}
                           />

@@ -113,7 +113,7 @@ const DEFAULT_MEMBER_PROFILES = {
       {
         id: 'exp-1',
         role: 'Backend Engineering Intern',
-        company: 'Indraprastha Transit Labs',
+        company: 'BIET Transit Labs',
         duration: 'June 2026 - August 2026',
         description: 'Engineered real-time GPS ingest service for 20+ campus electric shuttles using Node.js and Redis, cutting dispatch delay by 40%.',
       },

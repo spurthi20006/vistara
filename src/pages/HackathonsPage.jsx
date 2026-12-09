@@ -246,7 +246,7 @@ export function HackathonsPage() {
                     onChange={(e) => setHackathonTitle(e.target.value)}
                     aria-invalid={Boolean(errors.hackathonTitle)}
                     aria-describedby={errors.hackathonTitle ? 'hack-event-err' : undefined}
-                    placeholder="e.g. Indraprastha Civic Buildathon or Smart India Hackathon"
+                    placeholder="e.g. BIET Civic Buildathon or Smart India Hackathon"
                   />
                   {errors.hackathonTitle && (
                     <span id="hack-event-err" className="field-error">

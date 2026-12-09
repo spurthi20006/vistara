@@ -1,14 +1,14 @@
 export const UNIVERSITY_CONTACT = {
   brandName: 'Vistara',
   shortCode: 'V',
-  campusName: 'Indraprastha University Campus Network',
+  campusName: 'Bapuji Institute of Engineering and Technology',
   phoneDisplay: '+91 98204 51730',
   phoneHref: 'tel:+919820451730',
   officePhoneDisplay: '+91 11 2659 7135',
   officePhoneHref: 'tel:+911126597135',
   email: 'connect@vistara.edu.in',
   supportHours: 'Mon - Fri, 9:30 AM - 6:00 PM IST',
-  address: 'Academic Block C, Room 204, Campus Road, New Delhi 110016',
+  address: 'Academic Block C, Room 204, Shamanur Road, Davanagere, Karnataka 577004',
 };
 
 export const CAMPUS_BRANCHES = [
@@ -367,7 +367,7 @@ export const INITIAL_STUDENTS = [
       {
         id: 'exp-1',
         role: 'Backend Engineering Intern',
-        company: 'Indraprastha Transit Labs',
+        company: 'BIET Transit Labs',
         duration: 'June 2026 - August 2026',
         description: 'Engineered real-time GPS ingest service for 20+ campus electric shuttles using Node.js and Redis, cutting dispatch delay by 40%.',
       },
@@ -1067,7 +1067,7 @@ export const INITIAL_QUESTIONS = [
 export const INITIAL_HACKATHONS = [
   {
     id: 'hack-campus-build-2026',
-    title: 'Indraprastha Civic & Campus Buildathon',
+    title: 'BIET Civic & Campus Buildathon',
     banner: '/images/hero-campus.webp',
     date: 'December 12 - 14, 2026',
     mode: 'On-Campus · Innovation Hub',
@@ -1181,7 +1181,7 @@ export const INITIAL_HACKATHON_APPLICATIONS = [
   {
     id: 'app-101',
     hackathonId: 'hack-campus-build-2026',
-    hackathonTitle: 'Indraprastha Civic & Campus Buildathon',
+    hackathonTitle: 'BIET Civic & Campus Buildathon',
     teamName: 'VoltWatchers',
     leadName: 'Zoya Khan',
     leadEmail: 'zoya.khan@vistara.edu.in',
@@ -1194,7 +1194,7 @@ export const INITIAL_HACKATHON_APPLICATIONS = [
   {
     id: 'app-102',
     hackathonId: 'hack-campus-build-2026',
-    hackathonTitle: 'Indraprastha Civic & Campus Buildathon',
+    hackathonTitle: 'BIET Civic & Campus Buildathon',
     teamName: 'BrailleBridge',
     leadName: 'Meera Iyer',
     leadEmail: 'meera.iyer@vistara.edu.in',
