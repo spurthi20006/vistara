@@ -5,6 +5,7 @@ import { CopyButton } from '../components/CopyButton';
 import { ProfessionalLinksSection } from '../components/ProfessionalLinksSection';
 import { VisibilitySelector } from '../components/VisibilitySelector';
 import { AlumniPostInteractions } from '../components/AlumniPostInteractions';
+import { AlumniPostTagPicker } from '../components/AlumniPostTagPicker';
 import { useAppData, getVisibilityBadgeLabel } from '../context/AppDataContext';
 import { useToast } from '../hooks/useToast';
 import {
@@ -162,6 +163,7 @@ export function MyProfilePage() {
   const [alumniPostForm, setAlumniPostForm] = useState({
     title: '',
     category: 'Mentorship',
+    tags: [],
     content: '',
     linkUrl: '',
     schedule: '',
@@ -681,6 +683,7 @@ export function MyProfilePage() {
     addAlumniPost({
       title: alumniPostForm.title,
       category: alumniPostForm.category,
+      tags: alumniPostForm.tags,
       content: alumniPostForm.content,
       linkUrl: alumniPostForm.linkUrl,
       schedule: alumniPostForm.schedule,
@@ -696,6 +699,7 @@ export function MyProfilePage() {
     setAlumniPostForm({
       title: '',
       category: 'Mentorship',
+      tags: [],
       content: '',
       linkUrl: '',
       schedule: '',
@@ -1067,7 +1071,14 @@ export function MyProfilePage() {
                       {myAlumniPosts.map((post) => (
                         <div key={post.id} className="alumni-profile-post-card">
                           <div className="post-header-line">
-                            <span className="tag">{post.category}</span>
+                            <div className="tag-list">
+                              <span className="tag">{post.category}</span>
+                              {(post.tags || []).map((tag) => (
+                                <span key={tag} className="tag tag-sm">
+                                  #{tag}
+                                </span>
+                              ))}
+                            </div>
                             <span className="card-muted">{post.createdAt}</span>
                           </div>
                           <h4 className="post-title">{post.title}</h4>
@@ -2383,6 +2394,7 @@ export function MyProfilePage() {
                     }
                   >
                     <option value="Mentorship">Mentorship</option>
+                    <option value="Internship">Internship</option>
                     <option value="Hiring & Referrals">Hiring &amp; Referrals</option>
                     <option value="Industry Insights">Industry Insights</option>
                     <option value="Research & Careers">Research &amp; Careers</option>
@@ -2405,6 +2417,13 @@ export function MyProfilePage() {
                   />
                 </div>
               </div>
+
+              <AlumniPostTagPicker
+                selectedTags={alumniPostForm.tags}
+                onChange={(nextTags) =>
+                  setAlumniPostForm((prev) => ({ ...prev, tags: nextTags }))
+                }
+              />
 
               <div className="form-group">
                 <label htmlFor="alumni-prof-link" className="form-label">

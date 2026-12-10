@@ -4,6 +4,7 @@ import { PageMeta } from '../components/PageMeta';
 import { CopyButton } from '../components/CopyButton';
 import { ConfirmModal } from '../components/ConfirmModal';
 import { ProjectLikeButton } from '../components/ProjectLikeButton';
+import { ProjectAlumniSupport } from '../components/ProjectAlumniSupport';
 import { useAppData } from '../context/AppDataContext';
 import { useToast } from '../hooks/useToast';
 import { formatLastUpdated } from '../utils/dateFormat';
@@ -75,6 +76,9 @@ export function ProjectDetailPage() {
           </Link>
           {isOwner && (
             <div className="card-actions-row">
+              <Link to={`/projects?edit=${project.id}`} className="btn btn-outline btn-sm">
+                Edit Project
+              </Link>
               <button
                 type="button"
                 className="btn btn-danger btn-sm"
@@ -132,6 +136,16 @@ export function ProjectDetailPage() {
               ))}
             </div>
           </section>
+
+          {(Array.isArray(project.alumniSupport) && project.alumniSupport.length > 0 ||
+            (currentUser?.role === 'alumni' && project.ownerId !== currentUser?.id)) && (
+            <section aria-labelledby="proj-alumni-support-heading">
+              <h2 id="proj-alumni-support-heading" className="section-subheading">
+                Alumni Mentorship &amp; Support
+              </h2>
+              <ProjectAlumniSupport project={project} />
+            </section>
+          )}
 
           <section aria-labelledby="proj-stack-heading">
             <h2 id="proj-stack-heading" className="section-subheading">

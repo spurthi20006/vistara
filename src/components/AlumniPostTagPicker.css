@@ -1,0 +1,21 @@
+.alumni-tag-picker {
+  display: flex;
+  flex-direction: column;
+  gap: 0.45rem;
+}
+
+.alumni-tag-pills {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.4rem;
+}
+
+.alumni-custom-tag-row {
+  display: flex;
+  gap: 0.5rem;
+  align-items: center;
+}
+
+.alumni-custom-tag-row .form-input {
+  flex: 1 1 auto;
+}

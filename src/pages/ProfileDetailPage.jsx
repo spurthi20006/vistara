@@ -260,7 +260,14 @@ export function ProfileDetailPage({ kind }) {
                 {authorPosts.map((post) => (
                   <div key={post.id} className="profile-post-card">
                     <div className="post-header-line">
-                      <span className="tag">{post.category}</span>
+                      <div className="tag-list">
+                        <span className="tag">{post.category}</span>
+                        {(post.tags || []).map((tag) => (
+                          <span key={tag} className="tag tag-sm">
+                            #{tag}
+                          </span>
+                        ))}
+                      </div>
                       <time className="card-muted">{post.createdAt}</time>
                     </div>
                     <h3 className="profile-post-title">{post.title}</h3>

@@ -358,8 +358,31 @@
   color: #ffffff;
 }
 
+.feed-controls-right {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+}
+
+@media (min-width: 600px) {
+  .feed-controls-right {
+    flex-direction: row;
+    align-items: center;
+  }
+}
+
+.feed-tag-select-wrap {
+  min-width: 170px;
+}
+
+.feed-tag-select {
+  width: 100%;
+  padding: 0.45rem 0.85rem;
+  font-size: 0.88rem;
+}
+
 .feed-search-wrap {
-  min-width: 260px;
+  min-width: 220px;
 }
 
 .feed-search-input {

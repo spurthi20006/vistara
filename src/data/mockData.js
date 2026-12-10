@@ -922,6 +922,17 @@ export const INITIAL_COMMUNITY_UPDATES = [
   },
 ];
 
+export const ALUMNI_POST_TAGS = [
+  'Internship',
+  'Job Opening',
+  'Referral',
+  'Mentorship',
+  'AMA / Workshop',
+  'Research',
+  'Project Guidance',
+  'Career Advice',
+];
+
 export const INITIAL_ALUMNI_POSTS = [
   {
     id: 'apost-1',
@@ -931,6 +942,7 @@ export const INITIAL_ALUMNI_POSTS = [
     title: 'System Design AMA: Scaling Database Reads & Caching Strategies',
     content: 'Holding an open virtual AMA this Saturday at 6:00 PM for pre-final and final year students preparing for backend engineering interviews. We will walk through real-world idempotency keys, Redis caching tiers, and p99 latency tuning.',
     category: 'Mentorship',
+    tags: ['Mentorship', 'AMA / Workshop'],
     linkUrl: 'https://meet.google.com/vistara-system-design-ama',
     schedule: 'Saturday · 6:00 PM',
     createdAt: '2026-11-29',
@@ -966,6 +978,7 @@ export const INITIAL_ALUMNI_POSTS = [
     title: 'VLSI & FPGA Prototyping Workshop: Call for Undergraduate Researchers',
     content: 'The campus Robotics & Embedded Lab is launching a 6-week FPGA prototyping sprint for edge AI silicon. Any 2nd or 3rd year ECE/EEE students interested in RISC-V verification can join our introductory briefing this Friday.',
     category: 'Research & Careers',
+    tags: ['Research', 'Project Guidance'],
     linkUrl: '',
     schedule: 'Friday · 5:00 PM',
     createdAt: '2026-11-27',
@@ -992,6 +1005,7 @@ export const INITIAL_ALUMNI_POSTS = [
     title: 'Portfolio Reviews: What Design Leads Look for in Junior Portfolios',
     content: 'Quick tip for students applying for design roles: Skip lengthy case studies with generic personas. Focus on showing 2 high-craft projects with interactive Figma prototypes, real design system components, and WCAG contrast audit results.',
     category: 'Industry Insights',
+    tags: ['Career Advice', 'Project Guidance'],
     linkUrl: 'https://rohankulkarni.design/portfolio-checklist',
     schedule: '',
     createdAt: '2026-11-25',
@@ -1009,6 +1023,23 @@ export const INITIAL_ALUMNI_POSTS = [
         createdAt: '2026-11-26',
       },
     ],
+  },
+  {
+    id: 'apost-4',
+    authorId: 'alm-neha-deshmukh',
+    author: 'Neha Deshmukh',
+    authorRole: 'Cloud Security Architect at Amazon Web Services',
+    title: 'Summer 2027 Cloud & Backend Engineering Internships Open',
+    content: 'Our cloud infrastructure team has opened Summer 2027 internship applications for 3rd-year B.E students interested in distributed systems, Go/Python, and cloud security. Share your GitHub profile or resume via direct message if you would like a referral.',
+    category: 'Hiring & Referrals',
+    tags: ['Internship', 'Referral'],
+    linkUrl: '',
+    schedule: 'Apply before Dec 30',
+    createdAt: '2026-12-01',
+    likesCount: 42,
+    likedBy: [],
+    commentsCount: 0,
+    comments: [],
   },
 ];
 
@@ -1028,6 +1059,7 @@ export const INITIAL_PROJECTS = [
     ownerId: 'stu-kabir-sharma',
     likesCount: 24,
     likedBy: [],
+    alumniSupport: [],
     updatedAt: '2026-11-15',
   },
   {
@@ -1045,6 +1077,7 @@ export const INITIAL_PROJECTS = [
     ownerId: 'stu-zoya-khan',
     likesCount: 18,
     likedBy: [],
+    alumniSupport: [],
     updatedAt: '2026-11-12',
   },
   {
@@ -1062,6 +1095,16 @@ export const INITIAL_PROJECTS = [
     ownerId: 'stu-meera-iyer',
     likesCount: 31,
     likedBy: [],
+    alumniSupport: [
+      {
+        id: 'alm-ananya-sen',
+        name: 'Ananya Sen',
+        roleType: 'Mentored by',
+        company: 'Adobe Research',
+        jobRole: 'Applied ML Scientist',
+        joinedAt: '2026-11-10',
+      },
+    ],
     updatedAt: '2026-11-08',
   },
   {
@@ -1079,6 +1122,7 @@ export const INITIAL_PROJECTS = [
     ownerId: 'stu-kabir-sharma',
     likesCount: 14,
     likedBy: [],
+    alumniSupport: [],
     updatedAt: '2026-10-30',
   },
 ];

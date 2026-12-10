@@ -3,10 +3,12 @@ import { Link } from 'react-router-dom';
 import { PageMeta } from '../components/PageMeta';
 import { CopyButton } from '../components/CopyButton';
 import { AlumniPostInteractions } from '../components/AlumniPostInteractions';
+import { AlumniPostTagPicker } from '../components/AlumniPostTagPicker';
 import { ProjectLikeButton } from '../components/ProjectLikeButton';
+import { ProjectAlumniSupport } from '../components/ProjectAlumniSupport';
 import { useAppData } from '../context/AppDataContext';
 import { useToast } from '../hooks/useToast';
-import { UNIVERSITY_CONTACT } from '../data/mockData';
+import { UNIVERSITY_CONTACT, ALUMNI_POST_TAGS } from '../data/mockData';
 import './HomePage.css';
 import './ProfileDetailPage.css';
 
@@ -27,6 +29,7 @@ export function HomePage() {
   const { showToast } = useToast();
 
   const [activeTab, setActiveTab] = useState('all');
+  const [selectedPostTag, setSelectedPostTag] = useState('All');
   const [searchQuery, setSearchQuery] = useState('');
   const isAlumni = currentUser?.role === 'alumni';
   const effectiveTab = isAlumni && activeTab === 'communities' ? 'all' : activeTab;
@@ -38,6 +41,7 @@ export function HomePage() {
   const [postForm, setPostForm] = useState({
     title: '',
     category: 'Mentorship',
+    tags: [],
     content: '',
     linkUrl: '',
     schedule: '',
@@ -104,8 +108,10 @@ export function HomePage() {
       thumbnail: proj.thumbnail,
       githubUrl: proj.githubUrl,
       deploymentUrl: proj.deploymentUrl,
+      ownerId: proj.ownerId,
       likesCount: Number(proj.likesCount || 0),
       likedBy: Array.isArray(proj.likedBy) ? proj.likedBy : [],
+      alumniSupport: Array.isArray(proj.alumniSupport) ? proj.alumniSupport : [],
       targetUrl: `/projects/${proj.id}`,
     }));
 
@@ -129,32 +135,37 @@ export function HomePage() {
           targetUrl: '/communities',
         }));
 
-    const alumniItems = (alumniPosts || []).map((apost) => ({
-      id: `feed-alumni-${apost.id}`,
-      originalId: apost.id,
-      authorId: apost.authorId,
-      feedType: 'alumni',
-      badgeLabel: 'Alumni Post',
-      author: apost.author,
-      authorRole: apost.authorRole,
-      title: apost.title,
-      summary: apost.content,
-      date: apost.createdAt || '2026-11-28',
-      primaryTag: apost.category || 'Mentorship',
-      tags: ['Alumni', apost.category || 'Mentorship'],
-      linkUrl: apost.linkUrl,
-      schedule: apost.schedule,
-      photoUrl: apost.photoUrl,
-      videoUrl: apost.videoUrl,
-      fileAttachment: apost.fileAttachment,
-      likesCount: apost.likesCount || 0,
-      likedBy: Array.isArray(apost.likedBy) ? apost.likedBy : [],
-      commentsCount: Array.isArray(apost.comments)
-        ? apost.comments.length
-        : apost.commentsCount || 0,
-      comments: Array.isArray(apost.comments) ? apost.comments : [],
-      targetUrl: `/alumni/${apost.authorId}`,
-    }));
+    const alumniItems = (alumniPosts || []).map((apost) => {
+      const explicitTags = Array.isArray(apost.tags) ? apost.tags : [];
+      const cat = apost.category || 'Mentorship';
+      return {
+        id: `feed-alumni-${apost.id}`,
+        originalId: apost.id,
+        authorId: apost.authorId,
+        feedType: 'alumni',
+        badgeLabel: 'Alumni Post',
+        author: apost.author,
+        authorRole: apost.authorRole,
+        title: apost.title,
+        summary: apost.content,
+        date: apost.createdAt || '2026-11-28',
+        primaryTag: cat,
+        postTags: explicitTags,
+        tags: Array.from(new Set([...explicitTags, cat, 'Alumni'])),
+        linkUrl: apost.linkUrl,
+        schedule: apost.schedule,
+        photoUrl: apost.photoUrl,
+        videoUrl: apost.videoUrl,
+        fileAttachment: apost.fileAttachment,
+        likesCount: apost.likesCount || 0,
+        likedBy: Array.isArray(apost.likedBy) ? apost.likedBy : [],
+        commentsCount: Array.isArray(apost.comments)
+          ? apost.comments.length
+          : apost.commentsCount || 0,
+        comments: Array.isArray(apost.comments) ? apost.comments : [],
+        targetUrl: `/alumni/${apost.authorId}`,
+      };
+    });
 
     const questionItems = (questions || []).map((q) => ({
       id: `feed-q-${q.id}`,
@@ -179,7 +190,29 @@ export function HomePage() {
     );
   }, [projects, communityUpdates, alumniPosts, questions, isAlumni]);
 
-  // Filtered by active tab and search query
+  const availableAlumniTags = useMemo(() => {
+    const seen = new Set();
+    const collected = [];
+    const pushTag = (raw) => {
+      const t = String(raw || '').trim();
+      if (!t || t.toLowerCase() === 'alumni') return;
+      const key = t.toLowerCase();
+      if (!seen.has(key)) {
+        seen.add(key);
+        collected.push(t);
+      }
+    };
+    ALUMNI_POST_TAGS.forEach(pushTag);
+    (alumniPosts || []).forEach((post) => {
+      if (Array.isArray(post.tags)) {
+        post.tags.forEach(pushTag);
+      }
+      if (post.category) pushTag(post.category);
+    });
+    return collected;
+  }, [alumniPosts]);
+
+  // Filtered by active tab, tag dropdown, and search query
   const filteredFeed = useMemo(() => {
     let items = allFeedItems;
 
@@ -193,6 +226,17 @@ export function HomePage() {
       items = items.filter((item) => item.feedType === 'post');
     }
 
+    if (selectedPostTag !== 'All') {
+      const targetTag = selectedPostTag.toLowerCase();
+      items = items.filter(
+        (item) =>
+          item.feedType === 'alumni' &&
+          [...(item.postTags || []), item.primaryTag, ...(item.tags || [])].some(
+            (t) => String(t).toLowerCase() === targetTag
+          )
+      );
+    }
+
     const q = searchQuery.trim().toLowerCase();
     if (!q) return items;
 
@@ -204,7 +248,7 @@ export function HomePage() {
         item.primaryTag.toLowerCase().includes(q) ||
         item.tags.some((t) => t.toLowerCase().includes(q))
     );
-  }, [allFeedItems, effectiveTab, searchQuery]);
+  }, [allFeedItems, effectiveTab, selectedPostTag, searchQuery]);
 
   const handleLikeUpdate = (updateId) => {
     if (likedUpdates.has(updateId)) return;
@@ -232,6 +276,7 @@ export function HomePage() {
     addAlumniPost({
       title: postForm.title,
       category: postForm.category,
+      tags: postForm.tags,
       content: postForm.content,
       linkUrl: postForm.linkUrl,
       schedule: postForm.schedule,
@@ -249,6 +294,7 @@ export function HomePage() {
     setPostForm({
       title: '',
       category: 'Mentorship',
+      tags: [],
       content: '',
       linkUrl: '',
       schedule: '',
@@ -389,18 +435,46 @@ export function HomePage() {
               </button>
             </div>
 
-            <div className="feed-search-wrap">
-              <label htmlFor="feed-search-input" className="sr-only">
-                Search feed
-              </label>
-              <input
-                id="feed-search-input"
-                type="search"
-                className="form-input feed-search-input"
-                placeholder="Filter by keyword, tech, or author..."
-                value={searchQuery}
-                onChange={(e) => setSearchQuery(e.target.value)}
-              />
+            <div className="feed-controls-right">
+              <div className="feed-tag-select-wrap">
+                <label htmlFor="feed-tag-filter" className="sr-only">
+                  Filter feed by post tag
+                </label>
+                <select
+                  id="feed-tag-filter"
+                  className="form-select feed-tag-select"
+                  aria-label="Filter alumni posts by tag"
+                  value={selectedPostTag}
+                  onChange={(e) => {
+                    const nextTag = e.target.value;
+                    setSelectedPostTag(nextTag);
+                    if (nextTag !== 'All' && effectiveTab !== 'all' && effectiveTab !== 'alumni') {
+                      setActiveTab('alumni');
+                    }
+                  }}
+                >
+                  <option value="All">All Post Tags</option>
+                  {availableAlumniTags.map((tag) => (
+                    <option key={tag} value={tag}>
+                      {tag} Only
+                    </option>
+                  ))}
+                </select>
+              </div>
+
+              <div className="feed-search-wrap">
+                <label htmlFor="feed-search-input" className="sr-only">
+                  Search feed
+                </label>
+                <input
+                  id="feed-search-input"
+                  type="search"
+                  className="form-input feed-search-input"
+                  placeholder="Filter by keyword, tech, or author..."
+                  value={searchQuery}
+                  onChange={(e) => setSearchQuery(e.target.value)}
+                />
+              </div>
             </div>
           </div>
 
@@ -414,6 +488,7 @@ export function HomePage() {
                 className="btn btn-outline btn-sm"
                 onClick={() => {
                   setActiveTab('all');
+                  setSelectedPostTag('All');
                   setSearchQuery('');
                 }}
               >
@@ -535,6 +610,20 @@ export function HomePage() {
                         <span>Session / Timing: {item.schedule}</span>
                       </div>
                     )}
+
+                    {/* Alumni Project Support Badges */}
+                    {item.feedType === 'project' && item.alumniSupport?.length > 0 && (
+                      <ProjectAlumniSupport
+                        project={{
+                          id: item.originalId,
+                          title: item.title,
+                          ownerId: item.ownerId,
+                          alumniSupport: item.alumniSupport,
+                        }}
+                        compact
+                        showJoinControls={false}
+                      />
+                    )}
                   </div>
 
                   {/* Card Footer: Tags & Actions */}
@@ -543,7 +632,7 @@ export function HomePage() {
                       <span className="tag feed-primary-tag">
                         {item.feedType === 'project' ? `Domain: ${item.primaryTag}` : item.primaryTag}
                       </span>
-                      {item.tags.slice(0, 3).map((tag) => (
+                      {item.tags.slice(0, 4).map((tag) => (
                         <span key={tag} className="tag tag-sm">
                           {tag}
                         </span>
@@ -704,6 +793,7 @@ export function HomePage() {
                     onChange={(e) => setPostForm({ ...postForm, category: e.target.value })}
                   >
                     <option value="Mentorship">Mentorship</option>
+                    <option value="Internship">Internship</option>
                     <option value="Hiring & Referrals">Hiring &amp; Referrals</option>
                     <option value="Industry Insights">Industry Insights</option>
                     <option value="Research & Careers">Research &amp; Careers</option>
@@ -724,6 +814,11 @@ export function HomePage() {
                   />
                 </div>
               </div>
+
+              <AlumniPostTagPicker
+                selectedTags={postForm.tags}
+                onChange={(nextTags) => setPostForm((prev) => ({ ...prev, tags: nextTags }))}
+              />
 
               <div className="form-group">
                 <label htmlFor="alumni-post-link" className="form-label">

@@ -1,10 +1,14 @@
 import { useState, useEffect, useMemo, useRef } from 'react';
-import { Link } from 'react-router-dom';
+import { Link, useSearchParams } from 'react-router-dom';
 import { PageMeta } from '../components/PageMeta';
 import { SkeletonCard } from '../components/Skeleton';
 import { CopyButton } from '../components/CopyButton';
 import { ConfirmModal } from '../components/ConfirmModal';
 import { ProjectLikeButton } from '../components/ProjectLikeButton';
+import {
+  ProjectAlumniSupport,
+  ALUMNI_PROJECT_ROLES,
+} from '../components/ProjectAlumniSupport';
 import { useAppData } from '../context/AppDataContext';
 import { useToast } from '../hooks/useToast';
 import './ProjectsPage.css';
@@ -18,19 +22,27 @@ const EMPTY_PROJECT_FORM = {
   githubUrl: '',
   deploymentUrl: '',
   thumbnail: '',
+  alumniSupport: [],
 };
 
 export function ProjectsPage() {
-  const { currentUser, projects, addProject, deleteProject } = useAppData();
+  const { currentUser, alumni, projects, addProject, updateProject, deleteProject } = useAppData();
+  const isAlumni = currentUser?.role === 'alumni';
   const { showToast } = useToast();
+  const [searchParams, setSearchParams] = useSearchParams();
   const [domainFilter, setDomainFilter] = useState('All');
   const [isLoading, setIsLoading] = useState(true);
   const [showPublishForm, setShowPublishForm] = useState(false);
+  const [editingProjectId, setEditingProjectId] = useState(null);
+  const [submitMode, setSubmitMode] = useState('create');
   const [formData, setFormData] = useState(EMPTY_PROJECT_FORM);
+  const [draftSupportRole, setDraftSupportRole] = useState('Mentored by');
+  const [draftAlumniName, setDraftAlumniName] = useState('');
   const [errors, setErrors] = useState({});
   const [submitSuccess, setSubmitSuccess] = useState(null);
   const [pendingDelete, setPendingDelete] = useState(null);
   const screenshotInputRef = useRef(null);
+  const publishPanelRef = useRef(null);
 
   const fieldRefs = {
     title: useRef(null),
@@ -46,6 +58,41 @@ export function ProjectsPage() {
     const timer = window.setTimeout(() => setIsLoading(false), 380);
     return () => window.clearTimeout(timer);
   }, []);
+
+  const populateFormForEdit = (project) => {
+    setFormData({
+      title: project.title || '',
+      domain: project.domain || '',
+      summary: project.summary || '',
+      description: project.description || '',
+      techStack: Array.isArray(project.techStack) ? project.techStack.join(', ') : '',
+      githubUrl: project.githubUrl || '',
+      deploymentUrl: project.deploymentUrl || '',
+      thumbnail: project.thumbnail || '',
+      alumniSupport: Array.isArray(project.alumniSupport) ? project.alumniSupport : [],
+    });
+    setEditingProjectId(project.id);
+    setDraftAlumniName('');
+    setDraftSupportRole('Mentored by');
+    setErrors({});
+    setSubmitSuccess(null);
+    setShowPublishForm(true);
+    window.setTimeout(() => {
+      publishPanelRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+    }, 50);
+  };
+
+  useEffect(() => {
+    const editId = searchParams.get('edit');
+    if (!editId) return;
+    const target = projects.find((p) => p.id === editId);
+    if (target && currentUser && target.ownerId === currentUser.id) {
+      populateFormForEdit(target);
+      const nextParams = new URLSearchParams(searchParams);
+      nextParams.delete('edit');
+      setSearchParams(nextParams, { replace: true });
+    }
+  }, [searchParams, projects, currentUser, setSearchParams]);
 
   const domains = useMemo(
     () => ['All', ...Array.from(new Set(projects.map((p) => p.domain)))],
@@ -83,6 +130,45 @@ export function ProjectsPage() {
     return nextErrors;
   };
 
+  const buildAlumniSupportEntry = (rawName, roleType) => {
+    const trimmedName = (rawName || '').trim();
+    if (!trimmedName) return null;
+    const matchedAlumni = (alumni || []).find(
+      (a) => a.name.toLowerCase() === trimmedName.toLowerCase()
+    );
+    return {
+      id: matchedAlumni ? matchedAlumni.id : '',
+      name: matchedAlumni ? matchedAlumni.name : trimmedName,
+      roleType: roleType || 'Mentored by',
+      company: matchedAlumni ? matchedAlumni.company || '' : '',
+      jobRole: matchedAlumni ? matchedAlumni.role || '' : '',
+      joinedAt: new Date().toISOString().slice(0, 10),
+    };
+  };
+
+  const handleAddSupportEntry = () => {
+    const entry = buildAlumniSupportEntry(draftAlumniName, draftSupportRole);
+    if (!entry) return;
+    const duplicate = formData.alumniSupport.some(
+      (item) =>
+        item.name.toLowerCase() === entry.name.toLowerCase() && item.roleType === entry.roleType
+    );
+    if (!duplicate) {
+      setFormData((prev) => ({
+        ...prev,
+        alumniSupport: [...prev.alumniSupport, entry],
+      }));
+    }
+    setDraftAlumniName('');
+  };
+
+  const handleRemoveSupportEntry = (indexToRemove) => {
+    setFormData((prev) => ({
+      ...prev,
+      alumniSupport: prev.alumniSupport.filter((_, idx) => idx !== indexToRemove),
+    }));
+  };
+
   const handlePublishSubmit = (event) => {
     event.preventDefault();
     const validationErrors = validateForm();
@@ -102,9 +188,59 @@ export function ProjectsPage() {
       return;
     }
 
-    const created = addProject(formData);
+    const pendingEntry = !isAlumni
+      ? buildAlumniSupportEntry(draftAlumniName, draftSupportRole)
+      : null;
+    const finalSupportList = isAlumni
+      ? []
+      : pendingEntry
+      ? [
+          ...formData.alumniSupport.filter(
+            (item) =>
+              !(
+                item.name.toLowerCase() === pendingEntry.name.toLowerCase() &&
+                item.roleType === pendingEntry.roleType
+              )
+          ),
+          pendingEntry,
+        ]
+      : formData.alumniSupport;
+
+    if (editingProjectId) {
+      const updated = updateProject(editingProjectId, {
+        ...formData,
+        alumniSupport: finalSupportList,
+      });
+      setSubmitMode('edit');
+      setSubmitSuccess(
+        updated || {
+          id: editingProjectId,
+          title: formData.title.trim(),
+          domain: formData.domain.trim(),
+        }
+      );
+      setEditingProjectId(null);
+      setFormData(EMPTY_PROJECT_FORM);
+      setDraftAlumniName('');
+      setDraftSupportRole('Mentored by');
+      setErrors({});
+      showToast({
+        type: 'success',
+        title: 'Project updated',
+        message: `"${formData.title.trim()}" has been updated.`,
+      });
+      return;
+    }
+
+    const created = addProject({
+      ...formData,
+      alumniSupport: finalSupportList,
+    });
+    setSubmitMode('create');
     setSubmitSuccess(created);
     setFormData(EMPTY_PROJECT_FORM);
+    setDraftAlumniName('');
+    setDraftSupportRole('Mentored by');
     setErrors({});
     showToast({
       type: 'success',
@@ -178,22 +314,49 @@ export function ProjectsPage() {
             type="button"
             className="btn btn-primary btn-sm"
             onClick={() => {
-              setShowPublishForm((prev) => !prev);
+              if (showPublishForm) {
+                setShowPublishForm(false);
+                setEditingProjectId(null);
+                setFormData(EMPTY_PROJECT_FORM);
+                setDraftAlumniName('');
+                setErrors({});
+              } else {
+                setEditingProjectId(null);
+                setFormData(EMPTY_PROJECT_FORM);
+                setDraftAlumniName('');
+                setErrors({});
+                setShowPublishForm(true);
+              }
               setSubmitSuccess(null);
             }}
           >
-            {showPublishForm ? 'Close Publish Form' : 'Publish a Project'}
+            {showPublishForm
+              ? editingProjectId
+                ? 'Close Edit Form'
+                : 'Close Publish Form'
+              : 'Publish a Project'}
           </button>
         </div>
 
         {showPublishForm && (
-          <section className="card publish-panel" aria-labelledby="publish-project-heading">
-            <h2 id="publish-project-heading">Publish New Campus Project</h2>
+          <section
+            ref={publishPanelRef}
+            className="card publish-panel"
+            aria-labelledby="publish-project-heading"
+          >
+            <h2 id="publish-project-heading">
+              {editingProjectId ? 'Edit Campus Project' : 'Publish New Campus Project'}
+            </h2>
             {submitSuccess ? (
               <div className="form-success-card" role="status">
-                <h3>Project Published Successfully</h3>
+                <h3>
+                  {submitMode === 'edit'
+                    ? 'Project Updated Successfully'
+                    : 'Project Published Successfully'}
+                </h3>
                 <p>
-                  <strong>{submitSuccess.title}</strong> has been added to the showcase under{' '}
+                  <strong>{submitSuccess.title}</strong>{' '}
+                  {submitMode === 'edit' ? 'has been updated' : 'has been added to the showcase'} under{' '}
                   {submitSuccess.domain}.
                 </p>
                 <div className="card-actions-row">
@@ -382,6 +545,91 @@ export function ProjectsPage() {
                   </div>
                 </div>
 
+                {!isAlumni && (
+                <div className="form-field">
+                  <span className="form-label">
+                    Alumni Support — Mentored by / Guided by / Funded by{' '}
+                    <span className="field-optional">(Optional)</span>
+                  </span>
+                  <p className="field-hint" style={{ fontSize: '0.82rem', color: 'var(--color-text-muted)', marginBottom: '0.5rem' }}>
+                    Credit any alumni mentor, guide, or funder supporting this project. Alumni can also join your project directly after it is published.
+                  </p>
+                  <div className="project-join-role-pills" role="group" aria-label="Alumni support role" style={{ marginBottom: '0.6rem' }}>
+                    {ALUMNI_PROJECT_ROLES.map((opt) => (
+                      <button
+                        key={opt.value}
+                        type="button"
+                        className={`btn btn-sm ${draftSupportRole === opt.value ? 'btn-primary' : 'btn-outline'}`}
+                        aria-pressed={draftSupportRole === opt.value}
+                        onClick={() => setDraftSupportRole(opt.value)}
+                      >
+                        <span aria-hidden="true">{opt.icon}</span> {opt.label}
+                      </button>
+                    ))}
+                  </div>
+                  <div className="skill-input-row">
+                    <input
+                      id="proj-alumni-support-name"
+                      type="text"
+                      list="vistara-alumni-names"
+                      className="form-input"
+                      placeholder="Select or type alumni name (e.g. Aarav Mehta)"
+                      value={draftAlumniName}
+                      onChange={(e) => setDraftAlumniName(e.target.value)}
+                      onKeyDown={(e) => {
+                        if (e.key === 'Enter') {
+                          e.preventDefault();
+                          handleAddSupportEntry();
+                        }
+                      }}
+                    />
+                    <datalist id="vistara-alumni-names">
+                      {(alumni || []).map((person) => (
+                        <option key={person.id} value={person.name}>
+                          {person.role} · {person.company}
+                        </option>
+                      ))}
+                    </datalist>
+                    <button
+                      type="button"
+                      className="btn btn-outline btn-sm"
+                      onClick={handleAddSupportEntry}
+                    >
+                      + Add
+                    </button>
+                  </div>
+                  {formData.alumniSupport.length > 0 && (
+                    <div className="project-support-badges" style={{ marginTop: '0.6rem' }}>
+                      {formData.alumniSupport.map((entry, idx) => (
+                        <span
+                          key={`${entry.name}-${entry.roleType}-${idx}`}
+                          className="project-support-badge"
+                        >
+                          <span>
+                            {entry.roleType} <strong>{entry.name}</strong>
+                          </span>
+                          <button
+                            type="button"
+                            onClick={() => handleRemoveSupportEntry(idx)}
+                            aria-label={`Remove ${entry.roleType} ${entry.name}`}
+                            style={{
+                              border: 'none',
+                              background: 'transparent',
+                              color: 'inherit',
+                              cursor: 'pointer',
+                              fontWeight: 700,
+                              padding: '0 0.15rem',
+                            }}
+                          >
+                            &times;
+                          </button>
+                        </span>
+                      ))}
+                    </div>
+                  )}
+                </div>
+                )}
+
                 <div className="form-field">
                   <label className="form-label">
                     Project Screenshot (optional)
@@ -425,10 +673,25 @@ export function ProjectsPage() {
                   />
                 </div>
 
-                <div>
+                <div className="card-actions-row">
                   <button type="submit" className="btn btn-primary">
-                    Publish Project
+                    {editingProjectId ? 'Save Changes' : 'Publish Project'}
                   </button>
+                  {editingProjectId && (
+                    <button
+                      type="button"
+                      className="btn btn-outline"
+                      onClick={() => {
+                        setEditingProjectId(null);
+                        setFormData(EMPTY_PROJECT_FORM);
+                        setDraftAlumniName('');
+                        setErrors({});
+                        setShowPublishForm(false);
+                      }}
+                    >
+                      Cancel Edit
+                    </button>
+                  )}
                 </div>
               </form>
             )}
@@ -491,19 +754,29 @@ export function ProjectsPage() {
                     <CopyButton text={project.deploymentUrl} label="Copy deployment URL" />
                   </div>
                 </div>
+                <ProjectAlumniSupport project={project} compact />
                 <div className="card-actions-row">
                   <ProjectLikeButton project={project} />
                   <Link to={`/projects/${project.id}`} className="btn btn-primary btn-sm">
                     Inspect Project
                   </Link>
                   {currentUser && project.ownerId && currentUser.id === project.ownerId && (
-                    <button
-                      type="button"
-                      className="btn btn-outline btn-sm"
-                      onClick={() => setPendingDelete(project)}
-                    >
-                      Delete Project
-                    </button>
+                    <>
+                      <button
+                        type="button"
+                        className="btn btn-outline btn-sm"
+                        onClick={() => populateFormForEdit(project)}
+                      >
+                        Edit Project
+                      </button>
+                      <button
+                        type="button"
+                        className="btn btn-outline btn-sm"
+                        onClick={() => setPendingDelete(project)}
+                      >
+                        Delete Project
+                      </button>
+                    </>
                   )}
                 </div>
               </article>

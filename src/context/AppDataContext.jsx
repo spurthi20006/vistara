@@ -232,7 +232,7 @@ export function AppDataProvider({ children }) {
   const [communities, setCommunities] = useState(INITIAL_COMMUNITIES);
   const [communityUpdates, setCommunityUpdates] = useState(INITIAL_COMMUNITY_UPDATES);
   const [alumniPosts, setAlumniPosts] = useLocalStorage('vistara-alumni-posts', INITIAL_ALUMNI_POSTS);
-  const [projects, setProjects] = useState(INITIAL_PROJECTS);
+  const [projects, setProjects] = useLocalStorage('vistara-projects-v1', INITIAL_PROJECTS);
   const [questions, setQuestions] = useState(INITIAL_QUESTIONS);
   const [hackathons] = useState(INITIAL_HACKATHONS);
   const [applications, setApplications] = useState(INITIAL_HACKATHON_APPLICATIONS);
@@ -760,6 +760,12 @@ export function AppDataProvider({ children }) {
         title: postInput.title.trim(),
         content: postInput.content.trim(),
         category: postInput.category || 'Mentorship',
+        tags: Array.isArray(postInput.tags)
+          ? Array.from(new Set(postInput.tags.map((t) => String(t).trim()).filter(Boolean)))
+          : String(postInput.tags || '')
+              .split(',')
+              .map((t) => t.trim())
+              .filter(Boolean),
         linkUrl: postInput.linkUrl ? postInput.linkUrl.trim() : '',
         schedule: postInput.schedule ? postInput.schedule.trim() : '',
         photoUrl: postInput.photoUrl ? postInput.photoUrl.trim() : '',
@@ -880,6 +886,9 @@ export function AppDataProvider({ children }) {
         ownerId: currentUser ? currentUser.id : 'guest',
         likesCount: 0,
         likedBy: [],
+        alumniSupport: Array.isArray(projectInput.alumniSupport)
+          ? projectInput.alumniSupport
+          : [],
         updatedAt: new Date().toISOString().slice(0, 10),
       };
       setProjects((prev) => [newProject, ...prev]);
@@ -896,6 +905,95 @@ export function AppDataProvider({ children }) {
       );
     },
     [currentUser?.id, setProjects]
+  );
+
+  const joinProjectAsAlumni = useCallback(
+    (projectId, roleType = 'Mentored by') => {
+      const activeUser = currentUserRef.current;
+      if (!activeUser || activeUser.role !== 'alumni' || !projectId) return null;
+      const allowedRoles = ['Mentored by', 'Guided by', 'Funded by'];
+      const safeRole = allowedRoles.includes(roleType) ? roleType : 'Mentored by';
+      const entry = {
+        id: activeUser.id,
+        name: activeUser.name,
+        roleType: safeRole,
+        company: activeUser.company || '',
+        jobRole: activeUser.jobRole || '',
+        joinedAt: new Date().toISOString().slice(0, 10),
+      };
+      setProjects((prev) =>
+        prev.map((project) => {
+          if (project.id !== projectId) return project;
+          const existing = Array.isArray(project.alumniSupport) ? project.alumniSupport : [];
+          const filtered = existing.filter((item) => item.id !== activeUser.id);
+          return {
+            ...project,
+            alumniSupport: [...filtered, entry],
+          };
+        })
+      );
+      return entry;
+    },
+    [setProjects]
+  );
+
+  const leaveProjectAsAlumni = useCallback(
+    (projectId) => {
+      const activeUser = currentUserRef.current;
+      if (!activeUser || activeUser.role !== 'alumni' || !projectId) return;
+      setProjects((prev) =>
+        prev.map((project) => {
+          if (project.id !== projectId) return project;
+          const existing = Array.isArray(project.alumniSupport) ? project.alumniSupport : [];
+          return {
+            ...project,
+            alumniSupport: existing.filter((item) => item.id !== activeUser.id),
+          };
+        })
+      );
+    },
+    [setProjects]
+  );
+
+  const updateProject = useCallback(
+    (projectId, projectInput) => {
+      const activeUser = currentUserRef.current;
+      let updatedProject = null;
+      setProjects((prev) =>
+        prev.map((project) => {
+          if (project.id !== projectId) return project;
+          if (project.ownerId && (!activeUser || project.ownerId !== activeUser.id)) {
+            return project;
+          }
+          const techList = Array.isArray(projectInput.techStack)
+            ? projectInput.techStack
+            : String(projectInput.techStack || '')
+                .split(',')
+                .map((item) => item.trim())
+                .filter(Boolean);
+          updatedProject = {
+            ...project,
+            title: String(projectInput.title || '').trim(),
+            domain: String(projectInput.domain || '').trim(),
+            thumbnail: projectInput.thumbnail || null,
+            summary: String(projectInput.summary || '').trim(),
+            description: String(projectInput.description || '').trim(),
+            techStack: techList,
+            githubUrl: String(projectInput.githubUrl || '').trim(),
+            deploymentUrl: String(projectInput.deploymentUrl || '').trim(),
+            alumniSupport: Array.isArray(projectInput.alumniSupport)
+              ? projectInput.alumniSupport
+              : Array.isArray(project.alumniSupport)
+              ? project.alumniSupport
+              : [],
+            updatedAt: new Date().toISOString().slice(0, 10),
+          };
+          return updatedProject;
+        })
+      );
+      return updatedProject;
+    },
+    [setProjects]
   );
 
   const deleteProject = useCallback(
@@ -1169,7 +1267,10 @@ export function AppDataProvider({ children }) {
       deleteAlumniPostComment,
       projects,
       addProject,
+      updateProject,
       likeProject,
+      joinProjectAsAlumni,
+      leaveProjectAsAlumni,
       deleteProject,
       questions,
       addQuestion,
@@ -1220,7 +1321,10 @@ export function AppDataProvider({ children }) {
       deleteAlumniPostComment,
       projects,
       addProject,
+      updateProject,
       likeProject,
+      joinProjectAsAlumni,
+      leaveProjectAsAlumni,
       deleteProject,
       questions,
       addQuestion,
