@@ -2,6 +2,8 @@ import { useState, useMemo } from 'react';
 import { Link } from 'react-router-dom';
 import { PageMeta } from '../components/PageMeta';
 import { CopyButton } from '../components/CopyButton';
+import { AlumniPostInteractions } from '../components/AlumniPostInteractions';
+import { ProjectLikeButton } from '../components/ProjectLikeButton';
 import { useAppData } from '../context/AppDataContext';
 import { useToast } from '../hooks/useToast';
 import { UNIVERSITY_CONTACT } from '../data/mockData';
@@ -18,7 +20,6 @@ export function HomePage() {
     communityUpdates,
     alumniPosts,
     addAlumniPost,
-    likeAlumniPost,
     likeCommunityUpdate,
     upvoteQuestion,
     currentUser,
@@ -30,7 +31,6 @@ export function HomePage() {
   const isAlumni = currentUser?.role === 'alumni';
   const effectiveTab = isAlumni && activeTab === 'communities' ? 'all' : activeTab;
   const [likedUpdates, setLikedUpdates] = useState(new Set());
-  const [likedAlumniPosts, setLikedAlumniPosts] = useState(new Set());
   const [upvotedQuestions, setUpvotedQuestions] = useState(new Set());
 
   // Alumni Post Modal State
@@ -104,6 +104,8 @@ export function HomePage() {
       thumbnail: proj.thumbnail,
       githubUrl: proj.githubUrl,
       deploymentUrl: proj.deploymentUrl,
+      likesCount: Number(proj.likesCount || 0),
+      likedBy: Array.isArray(proj.likedBy) ? proj.likedBy : [],
       targetUrl: `/projects/${proj.id}`,
     }));
 
@@ -130,6 +132,7 @@ export function HomePage() {
     const alumniItems = (alumniPosts || []).map((apost) => ({
       id: `feed-alumni-${apost.id}`,
       originalId: apost.id,
+      authorId: apost.authorId,
       feedType: 'alumni',
       badgeLabel: 'Alumni Post',
       author: apost.author,
@@ -145,7 +148,11 @@ export function HomePage() {
       videoUrl: apost.videoUrl,
       fileAttachment: apost.fileAttachment,
       likesCount: apost.likesCount || 0,
-      commentsCount: apost.commentsCount || 0,
+      likedBy: Array.isArray(apost.likedBy) ? apost.likedBy : [],
+      commentsCount: Array.isArray(apost.comments)
+        ? apost.comments.length
+        : apost.commentsCount || 0,
+      comments: Array.isArray(apost.comments) ? apost.comments : [],
       targetUrl: `/alumni/${apost.authorId}`,
     }));
 
@@ -203,12 +210,6 @@ export function HomePage() {
     if (likedUpdates.has(updateId)) return;
     likeCommunityUpdate(updateId);
     setLikedUpdates((prev) => new Set(prev).add(updateId));
-  };
-
-  const handleLikeAlumniPost = (postId) => {
-    if (likedAlumniPosts.has(postId)) return;
-    likeAlumniPost(postId);
-    setLikedAlumniPosts((prev) => new Set(prev).add(postId));
   };
 
   const handleUpvoteQuestion = (questionId) => {
@@ -539,7 +540,9 @@ export function HomePage() {
                   {/* Card Footer: Tags & Actions */}
                   <div className="feed-card-footer">
                     <div className="feed-tags-list">
-                      <span className="tag feed-primary-tag">{item.primaryTag}</span>
+                      <span className="tag feed-primary-tag">
+                        {item.feedType === 'project' ? `Domain: ${item.primaryTag}` : item.primaryTag}
+                      </span>
                       {item.tags.slice(0, 3).map((tag) => (
                         <span key={tag} className="tag tag-sm">
                           {tag}
@@ -550,6 +553,13 @@ export function HomePage() {
                     <div className="feed-card-actions">
                       {item.feedType === 'project' && (
                         <>
+                          <ProjectLikeButton
+                            project={{
+                              id: item.originalId,
+                              likesCount: item.likesCount,
+                              likedBy: item.likedBy,
+                            }}
+                          />
                           {item.githubUrl && (
                             <CopyButton text={item.githubUrl} label="Copy Repo" />
                           )}
@@ -599,16 +609,6 @@ export function HomePage() {
 
                       {item.feedType === 'alumni' && (
                         <>
-                          <button
-                            type="button"
-                            className={`btn btn-sm ${
-                              likedAlumniPosts.has(item.originalId) ? 'btn-primary' : 'btn-outline'
-                            }`}
-                            onClick={() => handleLikeAlumniPost(item.originalId)}
-                            aria-label={`Like post. Currently ${item.likesCount} likes.`}
-                          >
-                            ❤️ {item.likesCount}
-                          </button>
                           {item.linkUrl && (
                             <a
                               href={item.linkUrl}
@@ -626,6 +626,8 @@ export function HomePage() {
                       )}
                     </div>
                   </div>
+
+                  {item.feedType === 'alumni' && <AlumniPostInteractions post={item} />}
                 </article>
               ))}
             </div>

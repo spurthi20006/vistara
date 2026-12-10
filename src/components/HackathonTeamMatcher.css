@@ -309,6 +309,7 @@
 .status-badge {
   align-self: flex-start;
   font-size: 0.78rem;
+  white-space: normal;
 }
 
 .gap-filler-notice {

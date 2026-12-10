@@ -3,8 +3,13 @@ import { Link, useNavigate } from 'react-router-dom';
 import { PageMeta } from '../components/PageMeta';
 import { SkeletonCard } from '../components/Skeleton';
 import { ConfirmModal } from '../components/ConfirmModal';
+import { ProfileCardLinks } from '../components/ProfileCardLinks';
 import { useAppData } from '../context/AppDataContext';
 import { useToast } from '../hooks/useToast';
+import {
+  normalizeHttpUrl,
+  validateProfessionalLinkSet,
+} from '../utils/professionalLinks';
 import { CAMPUS_BRANCHES, TOTAL_CAMPUS_BRANCHES, matchesBranch } from '../data/mockData';
 import './DirectoryPages.css';
 import './ProfileDetailPage.css';
@@ -35,6 +40,9 @@ export function StudentsPage() {
     year: '1st Year B.E',
     usn: '',
     skillsText: 'java, spring boot, redis',
+    linkedinUrl: '',
+    githubUrl: '',
+    portfolioUrl: '',
     bio: '',
   });
 
@@ -42,6 +50,11 @@ export function StudentsPage() {
     e.preventDefault();
     if (!newStudentForm.name.trim()) {
       showToast({ type: 'error', title: 'Missing Name', message: 'Please enter student full name.' });
+      return;
+    }
+    const linkErr = validateProfessionalLinkSet(newStudentForm);
+    if (linkErr) {
+      showToast({ type: 'error', title: linkErr.title, message: linkErr.message });
       return;
     }
     const skills = newStudentForm.skillsText
@@ -55,6 +68,9 @@ export function StudentsPage() {
       year: newStudentForm.year,
       usn: newStudentForm.usn.trim(),
       skills: skills.length > 0 ? skills : ['java', 'spring boot', 'redis'],
+      linkedinUrl: normalizeHttpUrl(newStudentForm.linkedinUrl),
+      githubUrl: normalizeHttpUrl(newStudentForm.githubUrl),
+      portfolioUrl: normalizeHttpUrl(newStudentForm.portfolioUrl),
       bio: newStudentForm.bio.trim() || 'Engineering student active in campus technical societies.',
     });
 
@@ -70,6 +86,9 @@ export function StudentsPage() {
       year: '1st Year B.E',
       usn: '',
       skillsText: 'java, spring boot, redis',
+      linkedinUrl: '',
+      githubUrl: '',
+      portfolioUrl: '',
       bio: '',
     });
     setIsAddStudentOpen(false);
@@ -284,6 +303,7 @@ export function StudentsPage() {
                       </span>
                     ))}
                   </div>
+                  <ProfileCardLinks person={student} />
                   <div className="card-actions-row">
                     <Link to={`/students/${student.id}`} className="btn btn-primary btn-sm">
                       Open Student Profile
@@ -481,6 +501,58 @@ export function StudentsPage() {
                   value={newStudentForm.skillsText}
                   onChange={(e) =>
                     setNewStudentForm({ ...newStudentForm, skillsText: e.target.value })
+                  }
+                />
+              </div>
+
+              <div className="modal-form-row">
+                <div className="form-group">
+                  <label htmlFor="new-student-linkedin" className="form-label">
+                    LinkedIn URL (Optional)
+                  </label>
+                  <input
+                    id="new-student-linkedin"
+                    type="text"
+                    inputMode="url"
+                    className="form-input"
+                    placeholder="https://www.linkedin.com/in/username"
+                    value={newStudentForm.linkedinUrl}
+                    onChange={(e) =>
+                      setNewStudentForm({ ...newStudentForm, linkedinUrl: e.target.value })
+                    }
+                  />
+                </div>
+                <div className="form-group">
+                  <label htmlFor="new-student-github" className="form-label">
+                    GitHub URL (Optional)
+                  </label>
+                  <input
+                    id="new-student-github"
+                    type="text"
+                    inputMode="url"
+                    className="form-input"
+                    placeholder="https://github.com/username"
+                    value={newStudentForm.githubUrl}
+                    onChange={(e) =>
+                      setNewStudentForm({ ...newStudentForm, githubUrl: e.target.value })
+                    }
+                  />
+                </div>
+              </div>
+
+              <div className="form-group">
+                <label htmlFor="new-student-portfolio" className="form-label">
+                  Portfolio URL (Optional)
+                </label>
+                <input
+                  id="new-student-portfolio"
+                  type="text"
+                  inputMode="url"
+                  className="form-input"
+                  placeholder="https://yourportfolio.dev"
+                  value={newStudentForm.portfolioUrl}
+                  onChange={(e) =>
+                    setNewStudentForm({ ...newStudentForm, portfolioUrl: e.target.value })
                   }
                 />
               </div>

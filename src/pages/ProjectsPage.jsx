@@ -4,6 +4,7 @@ import { PageMeta } from '../components/PageMeta';
 import { SkeletonCard } from '../components/Skeleton';
 import { CopyButton } from '../components/CopyButton';
 import { ConfirmModal } from '../components/ConfirmModal';
+import { ProjectLikeButton } from '../components/ProjectLikeButton';
 import { useAppData } from '../context/AppDataContext';
 import { useToast } from '../hooks/useToast';
 import './ProjectsPage.css';
@@ -461,7 +462,10 @@ export function ProjectsPage() {
                     className="project-card-thumb"
                   />
                 )}
-                <span className="tag">{project.domain}</span>
+                <div className="project-domain-row">
+                  <span className="project-domain-label">Domain</span>
+                  <span className="tag">{project.domain || 'General'}</span>
+                </div>
                 <h2 className="card-heading">
                   <Link to={`/projects/${project.id}`}>{project.title}</Link>
                 </h2>
@@ -488,6 +492,7 @@ export function ProjectsPage() {
                   </div>
                 </div>
                 <div className="card-actions-row">
+                  <ProjectLikeButton project={project} />
                   <Link to={`/projects/${project.id}`} className="btn btn-primary btn-sm">
                     Inspect Project
                   </Link>

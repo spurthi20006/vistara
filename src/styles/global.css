@@ -96,6 +96,8 @@ select,
 textarea {
   font-size: 1rem;
   min-height: 44px;
+  resize: none;
+  overflow-y: hidden;
 }
 
 button {
@@ -288,9 +290,14 @@ textarea:focus-visible,
 
 .community-card-top {
   display: flex;
-  align-items: center;
+  flex-wrap: wrap;
+  align-items: flex-start;
   justify-content: space-between;
   gap: var(--space-2);
+}
+
+.community-card-top > .tag-list {
+  flex: 1 1 auto;
 }
 
 .card-meta-count {
@@ -412,7 +419,14 @@ textarea:focus-visible,
   font-size: 0.8125rem;
   font-weight: 600;
   max-width: 100%;
-  overflow-wrap: anywhere;
+  overflow-wrap: break-word;
+}
+
+.badge-success,
+.badge-error,
+.badge-warning {
+  flex-shrink: 0;
+  white-space: nowrap;
 }
 
 .badge-success {
@@ -468,7 +482,8 @@ textarea:focus-visible,
 
 .form-textarea {
   min-height: 112px;
-  resize: vertical;
+  resize: none;
+  overflow-y: hidden;
 }
 
 .form-input:hover,

@@ -1,6 +1,10 @@
 import { useState, useMemo } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
-import { useAppData } from '../context/AppDataContext';
+import {
+  useAppData,
+  canViewScopedPost,
+  getVisibilityBadgeLabel,
+} from '../context/AppDataContext';
 import { useToast } from '../hooks/useToast';
 import { isTeammateRequestActive, formatLastUpdated } from '../utils/dateFormat';
 import './HackathonTeamMatcher.css';
@@ -15,7 +19,7 @@ const ESSENTIAL_HACKATHON_PILLARS = [
 ];
 
 export function HackathonTeamMatcher({ onAddMemberToApplication }) {
-  const { students, currentUser } = useAppData();
+  const { students, currentUser, peers } = useAppData();
   const { showToast } = useToast();
 
   // Team roster starting with current student (if student) or empty
@@ -307,9 +311,21 @@ export function HackathonTeamMatcher({ onAddMemberToApplication }) {
                     </div>
                   </div>
 
-                  {isTeammateRequestActive(student) && (
+                  {isTeammateRequestActive(student) &&
+                    canViewScopedPost({
+                      visibility: student.teammateVisibility,
+                      targetDepartments: student.teammateDepartments,
+                      ownerId: student.id,
+                      currentUser,
+                      peers,
+                      students,
+                    }) && (
                     <span className="tag badge-success status-badge">
-                      🟢 Looking for Team · Until {formatLastUpdated(student.teammateDeadline)}
+                      🟢 Looking for Team · Until {formatLastUpdated(student.teammateDeadline)} ·{' '}
+                      {getVisibilityBadgeLabel(
+                        student.teammateVisibility,
+                        student.teammateDepartments
+                      )}
                     </span>
                   )}
 

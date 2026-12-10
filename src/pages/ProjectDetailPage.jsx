@@ -3,6 +3,7 @@ import { useParams, Link, useNavigate } from 'react-router-dom';
 import { PageMeta } from '../components/PageMeta';
 import { CopyButton } from '../components/CopyButton';
 import { ConfirmModal } from '../components/ConfirmModal';
+import { ProjectLikeButton } from '../components/ProjectLikeButton';
 import { useAppData } from '../context/AppDataContext';
 import { useToast } from '../hooks/useToast';
 import { formatLastUpdated } from '../utils/dateFormat';
@@ -86,7 +87,10 @@ export function ProjectDetailPage() {
         </div>
 
         <article className="card profile-panel project-detail-card">
-          <span className="tag">{project.domain}</span>
+          <div className="project-domain-row">
+            <span className="project-domain-label">Domain</span>
+            <span className="tag">{project.domain || 'General'}</span>
+          </div>
           <h1 className="profile-detail-name">{project.title}</h1>
           <p className="profile-detail-sub">{project.summary}</p>
 
@@ -99,6 +103,15 @@ export function ProjectDetailPage() {
               className="project-detail-hero-img"
             />
           )}
+
+          <section aria-labelledby="proj-domain-heading">
+            <h2 id="proj-domain-heading" className="section-subheading">
+              Domain
+            </h2>
+            <div>
+              <span className="tag">{project.domain || 'General'}</span>
+            </div>
+          </section>
 
           <section aria-labelledby="proj-overview-heading">
             <h2 id="proj-overview-heading" className="section-subheading">
@@ -150,6 +163,19 @@ export function ProjectDetailPage() {
                 </a>
                 <CopyButton text={project.deploymentUrl} label="Copy deployment URL" />
               </div>
+            </div>
+          </section>
+
+          <section aria-labelledby="proj-likes-heading">
+            <h2 id="proj-likes-heading" className="section-subheading">
+              Likes
+            </h2>
+            <div className="project-likes-section">
+              <ProjectLikeButton project={project} />
+              <span className="project-likes-count-note">
+                {Number(project.likesCount || 0)}{' '}
+                {Number(project.likesCount || 0) === 1 ? 'person liked' : 'people liked'} this project
+              </span>
             </div>
           </section>
 

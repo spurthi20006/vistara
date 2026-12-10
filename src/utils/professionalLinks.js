@@ -7,8 +7,17 @@ const ALLOWED_RESUME_MIME_TYPES = new Set([
   'application/vnd.openxmlformats-officedocument.wordprocessingml.document',
 ]);
 
-function validateHttpUrl(rawValue, { protocolMessage, invalidMessage, domainMessage }) {
+export function normalizeHttpUrl(rawValue) {
   const value = (rawValue || '').trim();
+  if (!value) return '';
+  if (!/^[a-zA-Z][a-zA-Z\d+.-]*:/.test(value)) {
+    return `https://${value}`;
+  }
+  return value;
+}
+
+function validateHttpUrl(rawValue, { protocolMessage, invalidMessage, domainMessage }) {
+  const value = normalizeHttpUrl(rawValue);
   if (!value) return { error: '', parsed: null };
 
   let parsed;
@@ -32,7 +41,7 @@ function validateHttpUrl(rawValue, { protocolMessage, invalidMessage, domainMess
 export function validateLinkedInUrl(rawValue) {
   const { error, parsed } = validateHttpUrl(rawValue, {
     invalidMessage:
-      'Enter a valid LinkedIn URL starting with https:// (e.g., https://www.linkedin.com/in/username).',
+      'Enter a valid LinkedIn URL (e.g., https://www.linkedin.com/in/username).',
     protocolMessage: 'LinkedIn URL must start with https:// or http://.',
     domainMessage:
       'Enter a valid LinkedIn profile URL containing linkedin.com/in/ (e.g., https://www.linkedin.com/in/username).',
@@ -41,7 +50,7 @@ export function validateLinkedInUrl(rawValue) {
 
   const host = parsed.hostname.toLowerCase();
   const isLinkedInHost = host === 'linkedin.com' || host.endsWith('.linkedin.com');
-  const hasProfilePath = /^\/in\/[A-Za-z0-9\-_%]+/i.test(parsed.pathname);
+  const hasProfilePath = /^\/(in|pub)\/[^/\s]+/i.test(parsed.pathname);
 
   if (!isLinkedInHost || !hasProfilePath) {
     return 'Enter a valid LinkedIn profile URL containing linkedin.com/in/ (e.g., https://www.linkedin.com/in/username).';
@@ -52,18 +61,39 @@ export function validateLinkedInUrl(rawValue) {
 
 export function validatePortfolioUrl(rawValue) {
   return validateHttpUrl(rawValue, {
-    invalidMessage: 'Enter a valid portfolio URL starting with https:// or http://.',
+    invalidMessage: 'Enter a valid portfolio URL (e.g., https://yourname.dev).',
     protocolMessage: 'Portfolio URL must start with https:// or http://.',
     domainMessage: 'Enter a valid portfolio domain (e.g., https://yourname.dev).',
   }).error;
 }
 
+export function validateProfessionalLinkSet({ linkedinUrl, githubUrl, portfolioUrl }) {
+  const liErr = validateLinkedInUrl(linkedinUrl);
+  if (liErr) return { field: 'linkedinUrl', title: 'Invalid LinkedIn URL', message: liErr };
+  const ghErr = validateGitHubUrl(githubUrl);
+  if (ghErr) return { field: 'githubUrl', title: 'Invalid GitHub URL', message: ghErr };
+  const portErr = validatePortfolioUrl(portfolioUrl);
+  if (portErr) return { field: 'portfolioUrl', title: 'Invalid Portfolio URL', message: portErr };
+  return null;
+}
+
 export function validateGitHubUrl(rawValue) {
-  return validateHttpUrl(rawValue, {
-    invalidMessage: 'Enter a valid GitHub URL starting with https:// or http://.',
+  const { error, parsed } = validateHttpUrl(rawValue, {
+    invalidMessage: 'Enter a valid GitHub URL (e.g., https://github.com/username).',
     protocolMessage: 'GitHub URL must start with https:// or http://.',
     domainMessage: 'Enter a valid GitHub profile URL (e.g., https://github.com/username).',
-  }).error;
+  });
+  if (error || !parsed) return error;
+
+  const host = parsed.hostname.toLowerCase();
+  const isGitHubHost = host === 'github.com' || host.endsWith('.github.com');
+  const hasProfilePath = parsed.pathname && parsed.pathname !== '/';
+
+  if (!isGitHubHost || !hasProfilePath) {
+    return 'Enter a valid GitHub profile URL containing github.com/ (e.g., https://github.com/username).';
+  }
+
+  return '';
 }
 
 export function validateResumeUrl(rawValue) {

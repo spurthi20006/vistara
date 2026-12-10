@@ -2,6 +2,7 @@ import { useState, useRef, useEffect } from 'react';
 import { useParams, useLocation, Link } from 'react-router-dom';
 import { PageMeta } from '../components/PageMeta';
 import { SkeletonDetail } from '../components/Skeleton';
+import { VisibilitySelector } from '../components/VisibilitySelector';
 import { useAppData, isApplicationOwner } from '../context/AppDataContext';
 import { useToast } from '../hooks/useToast';
 import { useDetailFetch, hasText, hasItems } from '../hooks/useDetailFetch';
@@ -36,6 +37,10 @@ export function HackathonDetailPage() {
   const [projectType, setProjectType] = useState('');
   const [memberCount, setMemberCount] = useState('3');
   const [pitch, setPitch] = useState('');
+  const [visibility, setVisibility] = useState('public');
+  const [targetDepartments, setTargetDepartments] = useState(() =>
+    currentUser?.department ? [currentUser.department] : []
+  );
   const [errors, setErrors] = useState({});
   const [submittedApp, setSubmittedApp] = useState(null);
 
@@ -63,6 +68,8 @@ export function HackathonDetailPage() {
     setDomain('');
     setProjectType('');
     setPitch('');
+    setVisibility('public');
+    setTargetDepartments(currentUser?.department ? [currentUser.department] : []);
   }, [id, hackathon]);
 
   if (status === 'loading') {
@@ -184,6 +191,12 @@ export function HackathonDetailPage() {
     if (pitch.trim().length < 20) {
       nextErrors.pitch = 'Describe your idea pitch in at least 20 characters.';
     }
+    if (
+      visibility === 'department' &&
+      (!Array.isArray(targetDepartments) || targetDepartments.length === 0)
+    ) {
+      nextErrors.visibility = 'Select at least one department for department-specific visibility.';
+    }
     return nextErrors;
   };
 
@@ -216,6 +229,8 @@ export function HackathonDetailPage() {
       projectType,
       memberCount,
       pitch,
+      visibility,
+      targetDepartments,
     });
 
     setSubmittedApp(created);
@@ -226,6 +241,8 @@ export function HackathonDetailPage() {
     setDomain('');
     setProjectType('');
     setPitch('');
+    setVisibility('public');
+    setTargetDepartments(currentUser?.department ? [currentUser.department] : []);
     setErrors({});
     showToast({
       type: 'success',
@@ -704,6 +721,35 @@ export function HackathonDetailPage() {
                       placeholder="Add venue, mode (online/offline), eligibility notes, or extra links if required..."
                     />
                   </div>
+
+                  <VisibilitySelector
+                    idPrefix="detail-hack-vis"
+                    label="Post Visibility (Who can see this application / teammate search)"
+                    visibility={visibility}
+                    onVisibilityChange={(val) => {
+                      setVisibility(val);
+                      if (errors.visibility) {
+                        setErrors((prev) => {
+                          const next = { ...prev };
+                          delete next.visibility;
+                          return next;
+                        });
+                      }
+                    }}
+                    targetDepartments={targetDepartments}
+                    onDepartmentsChange={(depts) => {
+                      setTargetDepartments(depts);
+                      if (errors.visibility && depts.length > 0) {
+                        setErrors((prev) => {
+                          const next = { ...prev };
+                          delete next.visibility;
+                          return next;
+                        });
+                      }
+                    }}
+                    defaultDepartment={currentUser?.department || ''}
+                    error={errors.visibility}
+                  />
 
                   <div>
                     <button type="submit" className="btn btn-primary">

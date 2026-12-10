@@ -1,3 +1,4 @@
+import { useEffect } from 'react';
 import { ScrollProgress } from './ScrollProgress';
 import { Navbar } from './Navbar';
 import { Footer } from './Footer';
@@ -6,7 +7,58 @@ import { FloatingContact } from './FloatingContact';
 import { CookieBanner } from './CookieBanner';
 import { ToastContainer } from './ToastContainer';
 
+function resizeTextareaElement(el) {
+  if (!el || el.tagName !== 'TEXTAREA' || el.readOnly) return;
+  el.style.height = 'auto';
+  const style = window.getComputedStyle(el);
+  const borderHeight =
+    (parseFloat(style.borderTopWidth) || 0) + (parseFloat(style.borderBottomWidth) || 0);
+  const maxHeight = parseFloat(style.maxHeight);
+  const targetHeight = el.scrollHeight + borderHeight;
+  if (!Number.isNaN(maxHeight) && maxHeight > 0 && targetHeight > maxHeight) {
+    el.style.height = `${maxHeight}px`;
+    el.style.overflowY = 'auto';
+  } else {
+    el.style.height = `${targetHeight}px`;
+    el.style.overflowY = 'hidden';
+  }
+}
+
 export function Layout({ children }) {
+  useEffect(() => {
+    const syncAllTextareas = () => {
+      document.querySelectorAll('textarea').forEach(resizeTextareaElement);
+    };
+
+    const handleInput = (event) => {
+      if (event.target?.tagName === 'TEXTAREA') {
+        resizeTextareaElement(event.target);
+      }
+    };
+
+    const handleSubmit = () => {
+      window.requestAnimationFrame(syncAllTextareas);
+    };
+
+    syncAllTextareas();
+
+    const observer = new MutationObserver(() => {
+      window.requestAnimationFrame(syncAllTextareas);
+    });
+    observer.observe(document.body, { childList: true, subtree: true });
+
+    document.addEventListener('input', handleInput);
+    document.addEventListener('submit', handleSubmit);
+    window.addEventListener('resize', syncAllTextareas);
+
+    return () => {
+      observer.disconnect();
+      document.removeEventListener('input', handleInput);
+      document.removeEventListener('submit', handleSubmit);
+      window.removeEventListener('resize', syncAllTextareas);
+    };
+  }, []);
+
   return (
     <>
       <a href="#main-content" className="skip-link">

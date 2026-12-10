@@ -2,13 +2,18 @@ import { useParams, Link } from 'react-router-dom';
 import { PageMeta } from '../components/PageMeta';
 import { CopyButton } from '../components/CopyButton';
 import { ProfessionalLinksSection } from '../components/ProfessionalLinksSection';
-import { useAppData } from '../context/AppDataContext';
+import { AlumniPostInteractions } from '../components/AlumniPostInteractions';
+import {
+  useAppData,
+  canViewScopedPost,
+  getVisibilityBadgeLabel,
+} from '../context/AppDataContext';
 import { formatLastUpdated, isTeammateRequestActive } from '../utils/dateFormat';
 import './ProfileDetailPage.css';
 
 export function ProfileDetailPage({ kind }) {
   const { id } = useParams();
-  const { alumni, students, currentUser, alumniPosts } = useAppData();
+  const { alumni, students, currentUser, alumniPosts, peers } = useAppData();
 
   const records = kind === 'alumni' ? alumni : students;
   const person = records.find((item) => item.id === id);
@@ -132,16 +137,34 @@ export function ProfileDetailPage({ kind }) {
             </section>
           )}
 
-          {kind === 'student' && currentUser?.role !== 'alumni' && isTeammateRequestActive(person) && (
+          {kind === 'student' &&
+            currentUser?.role !== 'alumni' &&
+            isTeammateRequestActive(person) &&
+            canViewScopedPost({
+              visibility: person.teammateVisibility,
+              targetDepartments: person.teammateDepartments,
+              ownerId: person.id,
+              currentUser,
+              peers,
+              students,
+            }) && (
             <section aria-labelledby="hackathon-status-heading">
               <h2 id="hackathon-status-heading" className="section-subheading">
                 Looking for Teammates
               </h2>
               <div className="hackathon-status-card">
                 <div className="status-info">
-                  <span className="tag badge-success">
-                    🟢 Looking for Teammates
-                  </span>
+                  <div className="tag-list">
+                    <span className="tag badge-success">
+                      🟢 Looking for Teammates
+                    </span>
+                    <span className="tag">
+                      {getVisibilityBadgeLabel(
+                        person.teammateVisibility,
+                        person.teammateDepartments
+                      )}
+                    </span>
+                  </div>
                   <p>
                     Domain:{' '}
                     <strong>{person.preferredTrack || 'Campus Sustainability'}</strong>
@@ -294,65 +317,49 @@ export function ProfileDetailPage({ kind }) {
                     {post.schedule && (
                       <div className="profile-post-schedule">🗓️ {post.schedule}</div>
                     )}
-                    <div className="profile-post-footer">
-                      <span>❤️ {post.likesCount || 0} Likes</span>
-                      {post.linkUrl && (
-                        <a
-                          href={post.linkUrl}
-                          target="_blank"
-                          rel="noopener noreferrer"
-                          className="btn btn-outline btn-sm"
-                        >
-                          Resource ↗
-                        </a>
-                      )}
-                    </div>
+                    <AlumniPostInteractions
+                      post={post}
+                      extraActions={
+                        post.linkUrl ? (
+                          <a
+                            href={post.linkUrl}
+                            target="_blank"
+                            rel="noopener noreferrer"
+                            className="btn btn-outline btn-sm"
+                          >
+                            Resource ↗
+                          </a>
+                        ) : null
+                      }
+                    />
                   </div>
                 ))}
               </div>
             </section>
           )}
 
-          {kind === 'student' && (
-            <ProfessionalLinksSection
-              profile={person}
-              isOwner={Boolean(
-                currentUser && currentUser.role !== 'alumni' && currentUser.id === person.id
-              )}
-            />
-          )}
+          <ProfessionalLinksSection
+            profile={person}
+            isOwner={Boolean(currentUser && currentUser.id === person.id)}
+            allowEdit={false}
+            showResume={kind === 'student'}
+          />
 
-          <section aria-labelledby="links-heading">
-            <h2 id="links-heading" className="section-subheading">
-              Contact &amp; Verified Links
-            </h2>
-            <div className="profile-links-stack">
-              {person.email && (
+          {person.email && (
+            <section aria-labelledby="links-heading">
+              <h2 id="links-heading" className="section-subheading">
+                Contact
+              </h2>
+              <div className="profile-links-stack">
                 <div className="link-row">
                   <span>
                     Email: <a href={`mailto:${person.email}`}>{person.email}</a>
                   </span>
                   <CopyButton text={person.email} label="Copy email address" />
                 </div>
-              )}
-              {kind === 'alumni' && person.githubUrl && (
-                <div className="link-row">
-                  <a href={person.githubUrl} target="_blank" rel="noopener noreferrer">
-                    GitHub: {person.githubUrl}
-                  </a>
-                  <CopyButton text={person.githubUrl} label="Copy GitHub profile URL" />
-                </div>
-              )}
-              {kind === 'alumni' && person.portfolioUrl && (
-                <div className="link-row">
-                  <a href={person.portfolioUrl} target="_blank" rel="noopener noreferrer">
-                    Portfolio: {person.portfolioUrl}
-                  </a>
-                  <CopyButton text={person.portfolioUrl} label="Copy portfolio URL" />
-                </div>
-              )}
-            </div>
-          </section>
+              </div>
+            </section>
+          )}
 
           <footer className="last-updated">
             Last updated: {formatLastUpdated(person.updatedAt)}

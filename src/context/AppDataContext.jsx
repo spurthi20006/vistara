@@ -1,6 +1,7 @@
 import { createContext, useContext, useState, useCallback, useMemo, useRef } from 'react';
 import { useLocalStorage } from '../hooks/useLocalStorage';
 import {
+  normalizeHttpUrl,
   validateLinkedInUrl,
   validateGitHubUrl,
   validatePortfolioUrl,
@@ -8,6 +9,8 @@ import {
   validateResumeFile,
 } from '../utils/professionalLinks';
 import {
+  CAMPUS_BRANCHES,
+  matchesBranch,
   INITIAL_ALUMNI,
   INITIAL_STUDENTS,
   INITIAL_COMMUNITIES,
@@ -18,6 +21,75 @@ import {
   INITIAL_HACKATHONS,
   INITIAL_HACKATHON_APPLICATIONS,
 } from '../data/mockData';
+
+export function canViewScopedPost({
+  visibility = 'public',
+  targetDepartments = [],
+  ownerId = '',
+  leadEmail = '',
+  leadName = '',
+  currentUser,
+  peers = {},
+  students = [],
+}) {
+  if (!visibility || visibility === 'public') return true;
+  if (!currentUser) return false;
+  if (currentUser.role === 'coordinator') return true;
+
+  let resolvedOwnerId = ownerId;
+  if (!resolvedOwnerId && (leadEmail || leadName)) {
+    const matched = (students || []).find(
+      (s) =>
+        (leadEmail && s.email && s.email.toLowerCase() === leadEmail.toLowerCase()) ||
+        (leadName && s.name && s.name.toLowerCase() === leadName.toLowerCase())
+    );
+    resolvedOwnerId = matched?.id || '';
+  }
+
+  if (resolvedOwnerId && currentUser.id === resolvedOwnerId) return true;
+  if (
+    (leadEmail &&
+      currentUser.email &&
+      leadEmail.toLowerCase() === currentUser.email.toLowerCase()) ||
+    (leadName &&
+      currentUser.name &&
+      leadName.toLowerCase() === currentUser.name.toLowerCase())
+  ) {
+    return true;
+  }
+
+  if (visibility === 'connections') {
+    return Boolean(resolvedOwnerId && peers[resolvedOwnerId] === 'connected');
+  }
+
+  if (visibility === 'department') {
+    if (!Array.isArray(targetDepartments) || targetDepartments.length === 0) {
+      return true;
+    }
+    return targetDepartments.some((dept) => {
+      const branchObj = CAMPUS_BRANCHES.find(
+        (b) => b.name === dept || b.code === dept
+      );
+      return matchesBranch(currentUser.department, branchObj ? branchObj.code : dept);
+    });
+  }
+
+  return true;
+}
+
+export function getVisibilityBadgeLabel(visibility = 'public', targetDepartments = []) {
+  if (visibility === 'connections') return '🔒 Connections Only';
+  if (visibility === 'department') {
+    const shortCodes = (targetDepartments || []).map((dept) => {
+      const found = CAMPUS_BRANCHES.find((b) => b.name === dept || b.code === dept);
+      return found ? found.code : dept;
+    });
+    return shortCodes.length > 0
+      ? `🏫 Dept: ${shortCodes.join(', ')}`
+      : '🏫 Department Specific';
+  }
+  return '🌐 Public (All Users)';
+}
 
 export function isApplicationOwner(app, user) {
   if (!app || !user) return false;
@@ -81,7 +153,7 @@ const DEFAULT_MEMBER_PROFILES = {
     department: 'Computer Science & Engineering',
     yearOrBatch: '4th Year B.E',
     githubUrl: 'https://github.com/kabir-sharma-dev',
-    linkedinUrl: '',
+    linkedinUrl: 'https://www.linkedin.com/in/kabir-sharma-biet',
     resumeUrl: '',
     resumeName: '',
     resumeSize: 0,
@@ -92,6 +164,8 @@ const DEFAULT_MEMBER_PROFILES = {
     preferredTrack: 'Campus Sustainability',
     teammateDeadline: '2026-12-31',
     teammateNote: 'Looking for a frontend/UI or embedded hardware teammate for upcoming campus buildathons.',
+    teammateVisibility: 'public',
+    teammateDepartments: [],
     bio: 'Building real-time campus shuttle telemetry and organizing weekly peer code reviews for first-year students.',
     certificates: [
       {
@@ -141,6 +215,7 @@ const DEFAULT_MEMBER_PROFILES = {
     department: 'Computer Science & Engineering',
     yearOrBatch: 'Class of 2020',
     graduationYear: '2020',
+    linkedinUrl: 'https://www.linkedin.com/in/aarav-mehta-vistara',
     githubUrl: 'https://github.com/aarav-mehta-vistara',
     portfolioUrl: 'https://aaravmehta.dev',
     skills: ['Distributed Systems', 'Go', 'PostgreSQL', 'Kubernetes'],
@@ -243,6 +318,8 @@ export function AppDataProvider({ children }) {
         preferredTrack: 'Campus Sustainability',
         teammateDeadline: roleKey === 'student' ? '2026-12-31' : '',
         teammateNote: '',
+        teammateVisibility: 'public',
+        teammateDepartments: [],
         bio: 'New Vistara community member.',
         utm: payload.utm,
         updatedAt: new Date().toISOString().slice(0, 10),
@@ -273,9 +350,22 @@ export function AppDataProvider({ children }) {
       const prev = currentUserRef.current;
       if (!prev) return null;
 
+      const normalizedUpdates = {
+        ...updates,
+        ...(updates.linkedinUrl !== undefined
+          ? { linkedinUrl: normalizeHttpUrl(updates.linkedinUrl) }
+          : {}),
+        ...(updates.githubUrl !== undefined
+          ? { githubUrl: normalizeHttpUrl(updates.githubUrl) }
+          : {}),
+        ...(updates.portfolioUrl !== undefined
+          ? { portfolioUrl: normalizeHttpUrl(updates.portfolioUrl) }
+          : {}),
+      };
+
       const updated = {
         ...prev,
-        ...updates,
+        ...normalizedUpdates,
         updatedAt: new Date().toISOString().slice(0, 10),
       };
 
@@ -374,7 +464,7 @@ export function AppDataProvider({ children }) {
   }, []);
 
   const updateStudentProfessionalLinks = useCallback(
-    (studentId, payload) => {
+    (memberId, payload) => {
       return new Promise((resolve, reject) => {
         window.setTimeout(() => {
           const activeUser = currentUserRef.current;
@@ -382,22 +472,36 @@ export function AppDataProvider({ children }) {
             reject(new Error('Sign in required to update Professional Links.'));
             return;
           }
-          if (activeUser.role === 'alumni' || activeUser.id !== studentId) {
+          if (activeUser.id !== memberId) {
             reject(
-              new Error('Forbidden: only the logged-in student owner can modify Professional Links.')
+              new Error('Forbidden: only the logged-in profile owner can modify Professional Links.')
             );
             return;
           }
 
-          const nextLinkedin = (payload?.linkedinUrl || '').trim();
+          const isAlumniAccount = activeUser.role === 'alumni';
+          const nextLinkedin = normalizeHttpUrl(payload?.linkedinUrl);
           const nextGithub =
             payload?.githubUrl !== undefined
-              ? (payload.githubUrl || '').trim()
-              : (activeUser.githubUrl || '').trim();
-          const nextPortfolio = (payload?.portfolioUrl || '').trim();
-          const nextResumeUrl = (payload?.resumeUrl || '').trim();
-          const nextResumeName = nextResumeUrl ? (payload?.resumeName || 'Resume').trim() : '';
-          const nextResumeSize = nextResumeUrl ? Number(payload?.resumeSize || 0) : 0;
+              ? normalizeHttpUrl(payload.githubUrl)
+              : normalizeHttpUrl(activeUser.githubUrl);
+          const nextPortfolio = normalizeHttpUrl(payload?.portfolioUrl);
+          const rawResumeUrl = (payload?.resumeUrl || '').trim();
+          const nextResumeUrl = isAlumniAccount
+            ? (activeUser.resumeUrl || '').trim()
+            : rawResumeUrl && !rawResumeUrl.startsWith('data:') && !rawResumeUrl.startsWith('blob:')
+            ? normalizeHttpUrl(rawResumeUrl)
+            : rawResumeUrl;
+          const nextResumeName = isAlumniAccount
+            ? activeUser.resumeName || ''
+            : nextResumeUrl
+            ? (payload?.resumeName || 'Resume').trim()
+            : '';
+          const nextResumeSize = isAlumniAccount
+            ? Number(activeUser.resumeSize || 0)
+            : nextResumeUrl
+            ? Number(payload?.resumeSize || 0)
+            : 0;
 
           const linkedinError = validateLinkedInUrl(nextLinkedin);
           if (linkedinError) {
@@ -418,6 +522,7 @@ export function AppDataProvider({ children }) {
           }
 
           if (
+            !isAlumniAccount &&
             nextResumeUrl &&
             !/^(https?:\/\/|data:application\/|blob:)/i.test(nextResumeUrl)
           ) {
@@ -425,7 +530,7 @@ export function AppDataProvider({ children }) {
             return;
           }
 
-          if (nextResumeUrl && /^https?:\/\//i.test(nextResumeUrl)) {
+          if (!isAlumniAccount && nextResumeUrl && /^https?:\/\//i.test(nextResumeUrl)) {
             const resumeUrlError = validateResumeUrl(nextResumeUrl);
             if (resumeUrlError) {
               reject(new Error(resumeUrlError));
@@ -437,15 +542,41 @@ export function AppDataProvider({ children }) {
             linkedinUrl: nextLinkedin,
             githubUrl: nextGithub,
             portfolioUrl: nextPortfolio,
-            resumeUrl: nextResumeUrl,
-            resumeName: nextResumeName,
-            resumeSize: nextResumeSize,
+            ...(isAlumniAccount
+              ? {}
+              : {
+                  resumeUrl: nextResumeUrl,
+                  resumeName: nextResumeName,
+                  resumeSize: nextResumeSize,
+                }),
             updatedAt: new Date().toISOString().slice(0, 10),
           };
 
           const nextCurrentUser = { ...activeUser, ...updatedFields };
+
+          if (isAlumniAccount) {
+            const nextAlumni = (alumniRef.current || []).map((a) =>
+              a.id === memberId ? { ...a, ...updatedFields } : a
+            );
+            try {
+              window.localStorage.setItem('vistara-current-user', JSON.stringify(nextCurrentUser));
+              window.localStorage.setItem('vistara-alumni-v1', JSON.stringify(nextAlumni));
+            } catch {
+              reject(
+                new Error(
+                  'Failed to save changes: browser storage quota exceeded.'
+                )
+              );
+              return;
+            }
+            setCurrentUser(nextCurrentUser);
+            setAlumni(nextAlumni);
+            resolve(updatedFields);
+            return;
+          }
+
           const nextStudents = (studentsRef.current || []).map((s) =>
-            s.id === studentId ? { ...s, ...updatedFields } : s
+            s.id === memberId ? { ...s, ...updatedFields } : s
           );
 
           try {
@@ -466,7 +597,7 @@ export function AppDataProvider({ children }) {
         }, 220);
       });
     },
-    [setCurrentUser, setStudents]
+    [setCurrentUser, setStudents, setAlumni]
   );
 
   const toggleTeammateStatus = useCallback((studentId) => {
@@ -573,12 +704,17 @@ export function AppDataProvider({ children }) {
       avatar: studentInput.avatar || `https://images.unsplash.com/photo-1534528741775-53994a69daeb?auto=format&fit=crop&w=256&h=256&q=80`,
       skills: Array.isArray(studentInput.skills) ? studentInput.skills : (studentInput.skillsText ? studentInput.skillsText.split(',').map((s) => s.trim()).filter(Boolean) : ['Java', 'Spring Boot']),
       interests: studentInput.interests || ['Software Engineering', 'Open Source'],
-      githubUrl: studentInput.githubUrl || 'https://github.com',
-      portfolioUrl: studentInput.portfolioUrl || 'https://vistara.edu.in',
+      linkedinUrl: normalizeHttpUrl(studentInput.linkedinUrl),
+      githubUrl: normalizeHttpUrl(studentInput.githubUrl),
+      portfolioUrl: normalizeHttpUrl(studentInput.portfolioUrl),
       lookingForTeam: studentInput.lookingForTeam ?? true,
       preferredTrack: studentInput.preferredTrack || 'Campus Sustainability',
       teammateDeadline: studentInput.teammateDeadline || '2026-12-31',
       teammateNote: studentInput.teammateNote || '',
+      teammateVisibility: studentInput.teammateVisibility || 'public',
+      teammateDepartments: Array.isArray(studentInput.teammateDepartments)
+        ? studentInput.teammateDepartments
+        : [],
       bio: studentInput.bio ? studentInput.bio.trim() : 'Enthusiastic engineering student eager to collaborate on projects.',
       certificates: studentInput.certificates || [],
       experiences: studentInput.experiences || [],
@@ -601,8 +737,9 @@ export function AppDataProvider({ children }) {
       avatar: alumniInput.avatar || `https://images.unsplash.com/photo-1507003211169-0a1dd7228f2d?auto=format&fit=crop&w=256&h=256&q=80`,
       skills: Array.isArray(alumniInput.skills) ? alumniInput.skills : (alumniInput.skillsText ? alumniInput.skillsText.split(',').map((s) => s.trim()).filter(Boolean) : ['Java', 'Spring Boot', 'Redis']),
       mentorshipTopics: alumniInput.mentorshipTopics || ['System Design', 'Interview Preparation', 'Career Guidance'],
-      githubUrl: alumniInput.githubUrl || 'https://github.com',
-      portfolioUrl: alumniInput.portfolioUrl || 'https://vistara.edu.in',
+      linkedinUrl: normalizeHttpUrl(alumniInput.linkedinUrl),
+      githubUrl: normalizeHttpUrl(alumniInput.githubUrl),
+      portfolioUrl: normalizeHttpUrl(alumniInput.portfolioUrl),
       bio: alumniInput.bio ? alumniInput.bio.trim() : 'Alumni mentor happy to guide students with career planning and interview prep.',
       updatedAt: new Date().toISOString().slice(0, 10),
     };
@@ -631,7 +768,9 @@ export function AppDataProvider({ children }) {
         mediaAttachments: postInput.mediaAttachments || [],
         createdAt: new Date().toISOString().slice(0, 10),
         likesCount: 0,
+        likedBy: [],
         commentsCount: 0,
+        comments: [],
       };
       setAlumniPosts((prev) => [newPost, ...prev]);
       return newPost;
@@ -639,15 +778,87 @@ export function AppDataProvider({ children }) {
     [currentUser, setAlumniPosts]
   );
 
+  const toggleItemLike = (item, actorId) => {
+    const likedBy = Array.isArray(item.likedBy) ? item.likedBy : [];
+    const alreadyLiked = likedBy.includes(actorId);
+    const nextLikedBy = alreadyLiked
+      ? likedBy.filter((id) => id !== actorId)
+      : [...likedBy, actorId];
+    const baseCount = Number(item.likesCount || 0);
+    const nextCount = alreadyLiked ? Math.max(0, baseCount - 1) : baseCount + 1;
+    return {
+      ...item,
+      likedBy: nextLikedBy,
+      likesCount: nextCount,
+    };
+  };
+
   const likeAlumniPost = useCallback(
     (postId) => {
+      const actorId = currentUser?.id || 'guest';
       setAlumniPosts((prev) =>
-        prev.map((post) =>
-          post.id === postId ? { ...post, likesCount: post.likesCount + 1 } : post
-        )
+        prev.map((post) => (post.id === postId ? toggleItemLike(post, actorId) : post))
       );
     },
-    [setAlumniPosts]
+    [currentUser?.id, setAlumniPosts]
+  );
+
+  const addAlumniPostComment = useCallback(
+    (postId, commentText) => {
+      const trimmed = String(commentText || '').trim();
+      if (!postId || !trimmed) return null;
+      const newComment = {
+        id: `acmt-${Date.now()}`,
+        authorId: currentUser?.id || 'guest',
+        author: currentUser?.name || 'Campus Member',
+        authorRole: currentUser?.roleLabel || 'Student',
+        authorAvatar: currentUser?.avatar || '/images/avatar-5.webp',
+        text: trimmed,
+        createdAt: new Date().toISOString().slice(0, 10),
+      };
+      setAlumniPosts((prev) =>
+        prev.map((post) => {
+          if (post.id !== postId) return post;
+          const existingComments = Array.isArray(post.comments) ? post.comments : [];
+          const nextComments = [...existingComments, newComment];
+          return {
+            ...post,
+            comments: nextComments,
+            commentsCount: nextComments.length,
+          };
+        })
+      );
+      return newComment;
+    },
+    [currentUser, setAlumniPosts]
+  );
+
+  const deleteAlumniPostComment = useCallback(
+    (postId, commentId) => {
+      if (!postId || !commentId) return;
+      setAlumniPosts((prev) =>
+        prev.map((post) => {
+          if (post.id !== postId) return post;
+          const existingComments = Array.isArray(post.comments) ? post.comments : [];
+          const target = existingComments.find((c) => c.id === commentId);
+          if (
+            target &&
+            currentUser &&
+            target.authorId !== currentUser.id &&
+            post.authorId !== currentUser.id
+          ) {
+            return post;
+          }
+          const nextComments = existingComments.filter((c) => c.id !== commentId);
+          return {
+            ...post,
+            comments: nextComments,
+            commentsCount: nextComments.length,
+          };
+        })
+      );
+    },
+    [currentUser, setAlumniPosts]
   );
 
   const addProject = useCallback(
@@ -667,12 +878,24 @@ export function AppDataProvider({ children }) {
         githubUrl: projectInput.githubUrl.trim(),
         deploymentUrl: projectInput.deploymentUrl.trim(),
         ownerId: currentUser ? currentUser.id : 'guest',
+        likesCount: 0,
+        likedBy: [],
         updatedAt: new Date().toISOString().slice(0, 10),
       };
       setProjects((prev) => [newProject, ...prev]);
       return newProject;
     },
     [currentUser]
+  );
+
+  const likeProject = useCallback(
+    (projectId) => {
+      const actorId = currentUser?.id || 'guest';
+      setProjects((prev) =>
+        prev.map((project) => (project.id === projectId ? toggleItemLike(project, actorId) : project))
+      );
+    },
+    [currentUser?.id, setProjects]
   );
 
   const deleteProject = useCallback(
@@ -753,6 +976,11 @@ export function AppDataProvider({ children }) {
       memberCount: Number(appInput.memberCount),
       pitch: appInput.pitch.trim(),
       status: 'Pending',
+      visibility: appInput.visibility || 'public',
+      targetDepartments:
+        appInput.visibility === 'department' && Array.isArray(appInput.targetDepartments)
+          ? appInput.targetDepartments
+          : [],
       submittedById: currentUser?.id || '',
       submittedAt: new Date().toISOString().slice(0, 10),
     };
@@ -922,6 +1150,7 @@ export function AppDataProvider({ children }) {
       updateCurrentUserProfile,
       uploadStudentResume,
       updateStudentProfessionalLinks,
+      updateProfessionalLinks: updateStudentProfessionalLinks,
       alumni,
       students,
       addStudent,
@@ -936,8 +1165,11 @@ export function AppDataProvider({ children }) {
       alumniPosts,
       addAlumniPost,
       likeAlumniPost,
+      addAlumniPostComment,
+      deleteAlumniPostComment,
       projects,
       addProject,
+      likeProject,
       deleteProject,
       questions,
       addQuestion,
@@ -984,8 +1216,11 @@ export function AppDataProvider({ children }) {
       alumniPosts,
       addAlumniPost,
       likeAlumniPost,
+      addAlumniPostComment,
+      deleteAlumniPostComment,
       projects,
       addProject,
+      likeProject,
       deleteProject,
       questions,
       addQuestion,

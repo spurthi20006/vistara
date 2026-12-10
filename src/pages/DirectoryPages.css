@@ -65,3 +65,30 @@
 .btn-peer-connected:hover:not(:disabled) {
   filter: brightness(0.95);
 }
+
+.profile-card-links {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.45rem;
+}
+
+.profile-card-link-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.35rem;
+  padding: 0.25rem 0.6rem;
+  border-radius: 999px;
+  border: 1px solid var(--border-color);
+  background-color: var(--bg-subtle, #f7f4ec);
+  color: var(--color-primary);
+  font-size: 0.78rem;
+  font-weight: 600;
+  text-decoration: none;
+  white-space: nowrap;
+  transition: border-color 0.15s ease, background-color 0.15s ease;
+}
+
+.profile-card-link-chip:hover {
+  border-color: var(--color-primary);
+  background-color: #ffffff;
+}

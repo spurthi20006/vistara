@@ -2,6 +2,7 @@ import { useState, useEffect, useRef } from 'react';
 import { useAppData } from '../context/AppDataContext';
 import { useToast } from '../hooks/useToast';
 import {
+  normalizeHttpUrl,
   validateLinkedInUrl,
   validateGitHubUrl,
   validatePortfolioUrl,
@@ -53,10 +54,11 @@ export function ProfessionalLinksSection({
   profile,
   isOwner = false,
   allowEdit = true,
+  showResume = true,
   isLoading = false,
   onSaved,
 }) {
-  const { updateStudentProfessionalLinks, uploadStudentResume } = useAppData();
+  const { updateProfessionalLinks, uploadStudentResume } = useAppData();
   const { showToast } = useToast();
 
   const savedLinkedin = (profile?.linkedinUrl || '').trim();
@@ -157,7 +159,8 @@ export function ProfessionalLinksSection({
   const linkedinError = validateLinkedInUrl(draftLinkedin);
   const githubError = validateGitHubUrl(draftGithub);
   const portfolioError = validatePortfolioUrl(draftPortfolio);
-  const resumeUrlError = resumeMode === 'url' ? validateResumeUrl(draftResumeExternalUrl) : '';
+  const resumeUrlError =
+    showResume && resumeMode === 'url' ? validateResumeUrl(draftResumeExternalUrl) : '';
 
   const showLinkedinError = Boolean(
     linkedinError && (touched.linkedin || draftLinkedin.trim().length > 0)
@@ -169,23 +172,28 @@ export function ProfessionalLinksSection({
     portfolioError && (touched.portfolio || draftPortfolio.trim().length > 0)
   );
   const showResumeUrlError = Boolean(
-    resumeUrlError && (touched.resumeUrl || draftResumeExternalUrl.trim().length > 0)
+    showResume &&
+      resumeUrlError &&
+      (touched.resumeUrl || draftResumeExternalUrl.trim().length > 0)
   );
 
-  const effectiveResumeUrl =
-    resumeMode === 'url' ? draftResumeExternalUrl.trim() : draftResume.url;
-  const effectiveResumeName = resumeMode === 'url' ? '' : draftResume.name;
-  const effectiveResumeSize = resumeMode === 'url' ? 0 : draftResume.size;
+  const effectiveResumeUrl = showResume
+    ? resumeMode === 'url'
+      ? normalizeHttpUrl(draftResumeExternalUrl)
+      : draftResume.url
+    : '';
+  const effectiveResumeName = showResume && resumeMode !== 'url' ? draftResume.name : '';
+  const effectiveResumeSize = showResume && resumeMode !== 'url' ? draftResume.size : 0;
 
   const isDirty =
-    draftLinkedin.trim() !== savedLinkedin ||
-    draftGithub.trim() !== savedGithub ||
-    draftPortfolio.trim() !== savedPortfolio ||
-    effectiveResumeUrl !== savedResumeUrl ||
-    effectiveResumeName !== savedResumeName;
+    normalizeHttpUrl(draftLinkedin) !== normalizeHttpUrl(savedLinkedin) ||
+    normalizeHttpUrl(draftGithub) !== normalizeHttpUrl(savedGithub) ||
+    normalizeHttpUrl(draftPortfolio) !== normalizeHttpUrl(savedPortfolio) ||
+    (showResume &&
+      (effectiveResumeUrl !== savedResumeUrl || effectiveResumeName !== savedResumeName));
 
   const hasFileUploadBlock =
-    resumeMode === 'file' && (uploadState.inProgress || Boolean(uploadState.error));
+    showResume && resumeMode === 'file' && (uploadState.inProgress || Boolean(uploadState.error));
 
   const canSave =
     isOwner &&
@@ -198,7 +206,9 @@ export function ProfessionalLinksSection({
     !hasFileUploadBlock &&
     !saveState.inProgress;
 
-  const hasSavedAny = Boolean(savedLinkedin || savedGithub || savedResumeUrl || savedPortfolio);
+  const hasSavedAny = Boolean(
+    savedLinkedin || savedGithub || (showResume && savedResumeUrl) || savedPortfolio
+  );
 
   // Read-only viewers see nothing if the student hasn't filled in any Professional Links
   if (!isOwner && !isLoading && !hasSavedAny) {
@@ -331,10 +341,10 @@ export function ProfessionalLinksSection({
 
     setSaveState({ inProgress: true, error: '' });
     try {
-      const updated = await updateStudentProfessionalLinks(profile.id, {
-        linkedinUrl: draftLinkedin.trim(),
-        githubUrl: draftGithub.trim(),
-        portfolioUrl: draftPortfolio.trim(),
+      const updated = await updateProfessionalLinks(profile.id, {
+        linkedinUrl: normalizeHttpUrl(draftLinkedin),
+        githubUrl: normalizeHttpUrl(draftGithub),
+        portfolioUrl: normalizeHttpUrl(draftPortfolio),
         resumeUrl: effectiveResumeUrl,
         resumeName: effectiveResumeName,
         resumeSize: effectiveResumeSize,
@@ -345,7 +355,9 @@ export function ProfessionalLinksSection({
       showToast({
         type: 'success',
         title: 'Professional Links saved',
-        message: 'Your LinkedIn, GitHub, resume, and portfolio links are now up to date.',
+        message: showResume
+          ? 'Your LinkedIn, GitHub, resume, and portfolio links are now up to date.'
+          : 'Your LinkedIn, GitHub, and portfolio links are now up to date.',
       });
     } catch (err) {
       const message = err?.message || 'Unable to save Professional Links. Please try again.';
@@ -370,8 +382,9 @@ export function ProfessionalLinksSection({
           </h2>
           {isOwner && (
             <p className="card-muted">
-              Share your LinkedIn, GitHub, resume, and portfolio with recruiters and hackathon
-              organizers.
+              {showResume
+                ? 'Share your LinkedIn, GitHub, resume, and portfolio with recruiters and hackathon organizers.'
+                : 'Share your LinkedIn, GitHub, and portfolio links with students and peers.'}
             </p>
           )}
         </div>
@@ -453,6 +466,7 @@ export function ProfessionalLinksSection({
             </div>
           </div>
 
+          {showResume && (
           <div className="form-field">
             <span className="form-label" id="pro-resume-label">
               Resume (File Upload or URL)
@@ -649,6 +663,7 @@ export function ProfessionalLinksSection({
               )}
             </div>
           </div>
+          )}
 
           <div className="form-field">
             <label htmlFor="pro-portfolio-url" className="form-label">
@@ -668,7 +683,9 @@ export function ProfessionalLinksSection({
               aria-describedby={showPortfolioError ? 'pro-portfolio-err' : 'pro-portfolio-hint'}
             />
             <p id="pro-portfolio-hint" className="pro-links-helper">
-              You can provide a resume (file or URL), a portfolio link, or both.
+              {showResume
+                ? 'You can provide a resume (file or URL), a portfolio link, or both.'
+                : 'Full URL starting with https:// or http:// (or your custom domain).'}
             </p>
             {showPortfolioError && (
               <span id="pro-portfolio-err" className="field-error" role="alert">
@@ -695,7 +712,7 @@ export function ProfessionalLinksSection({
         <div className="pro-links-actions-grid">
           {savedLinkedin && (
             <a
-              href={savedLinkedin}
+              href={normalizeHttpUrl(savedLinkedin)}
               target="_blank"
               rel="noopener noreferrer"
               className="pro-link-btn"
@@ -706,7 +723,7 @@ export function ProfessionalLinksSection({
           )}
           {savedGithub && (
             <a
-              href={savedGithub}
+              href={normalizeHttpUrl(savedGithub)}
               target="_blank"
               rel="noopener noreferrer"
               className="pro-link-btn"
@@ -715,7 +732,7 @@ export function ProfessionalLinksSection({
               <span>GitHub</span>
             </a>
           )}
-          {savedResumeUrl && (
+          {showResume && savedResumeUrl && (
             <a
               href={isSavedResumeExternal ? savedResumeUrl : fileResumeHref}
               target="_blank"
@@ -738,7 +755,7 @@ export function ProfessionalLinksSection({
           )}
           {savedPortfolio && (
             <a
-              href={savedPortfolio}
+              href={normalizeHttpUrl(savedPortfolio)}
               target="_blank"
               rel="noopener noreferrer"
               className="pro-link-btn"
@@ -751,7 +768,9 @@ export function ProfessionalLinksSection({
       ) : (
         isOwner && (
           <p className="empty-subtext">
-            Add your LinkedIn and resume to stand out to recruiters and hackathon organizers.
+            {showResume
+              ? 'Add your LinkedIn, GitHub, resume, and portfolio to stand out to recruiters and hackathon organizers.'
+              : 'Add your LinkedIn, GitHub, and portfolio links so students and peers can connect with you.'}
           </p>
         )
       )}

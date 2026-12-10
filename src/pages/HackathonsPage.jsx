@@ -3,7 +3,13 @@ import { useSearchParams } from 'react-router-dom';
 import { PageMeta } from '../components/PageMeta';
 import { ConfirmModal } from '../components/ConfirmModal';
 import { CopyButton } from '../components/CopyButton';
-import { useAppData, isApplicationOwner } from '../context/AppDataContext';
+import { VisibilitySelector } from '../components/VisibilitySelector';
+import {
+  useAppData,
+  isApplicationOwner,
+  canViewScopedPost,
+  getVisibilityBadgeLabel,
+} from '../context/AppDataContext';
 import { useToast } from '../hooks/useToast';
 import { formatLastUpdated } from '../utils/dateFormat';
 import './HackathonsPage.css';
@@ -16,6 +22,8 @@ export function HackathonsPage() {
     updateApplicationStatus,
     deleteHackathonApplication,
     currentUser,
+    peers,
+    students,
   } = useAppData();
   const { showToast } = useToast();
   const [searchParams] = useSearchParams();
@@ -36,6 +44,10 @@ export function HackathonsPage() {
   const [projectType, setProjectType] = useState('');
   const [memberCount, setMemberCount] = useState('3');
   const [pitch, setPitch] = useState('');
+  const [visibility, setVisibility] = useState('public');
+  const [targetDepartments, setTargetDepartments] = useState(() =>
+    currentUser?.department ? [currentUser.department] : []
+  );
   const [errors, setErrors] = useState({});
   const [submittedApp, setSubmittedApp] = useState(null);
   const [pendingRejectApp, setPendingRejectApp] = useState(null);
@@ -87,6 +99,12 @@ export function HackathonsPage() {
     if (pitch.trim().length < 20) {
       nextErrors.pitch = 'Describe your idea pitch in at least 20 characters.';
     }
+    if (
+      visibility === 'department' &&
+      (!Array.isArray(targetDepartments) || targetDepartments.length === 0)
+    ) {
+      nextErrors.visibility = 'Select at least one department for department-specific visibility.';
+    }
     return nextErrors;
   };
 
@@ -122,6 +140,8 @@ export function HackathonsPage() {
       projectType,
       memberCount,
       pitch,
+      visibility,
+      targetDepartments,
     });
 
     setSubmittedApp(created);
@@ -133,6 +153,8 @@ export function HackathonsPage() {
     setDomain('');
     setProjectType('');
     setPitch('');
+    setVisibility('public');
+    setTargetDepartments(currentUser?.department ? [currentUser.department] : []);
     setErrors({});
     showToast({
       type: 'success',
@@ -187,6 +209,19 @@ export function HackathonsPage() {
   const isStudent = currentUser?.role === 'student';
   const isCoordinator = currentUser?.role === 'coordinator';
   const errorEntries = Object.entries(errors);
+
+  const visibleApplications = applications.filter((app) =>
+    canViewScopedPost({
+      visibility: app.visibility,
+      targetDepartments: app.targetDepartments,
+      ownerId: app.submittedById,
+      leadEmail: app.leadEmail,
+      leadName: app.leadName,
+      currentUser,
+      peers,
+      students,
+    })
+  );
 
   return (
     <section className="page-section">
@@ -473,6 +508,35 @@ export function HackathonsPage() {
                 />
               </div>
 
+              <VisibilitySelector
+                idPrefix="hack-app-vis"
+                label="Post Visibility (Who can see this application / teammate search)"
+                visibility={visibility}
+                onVisibilityChange={(val) => {
+                  setVisibility(val);
+                  if (errors.visibility) {
+                    setErrors((prev) => {
+                      const next = { ...prev };
+                      delete next.visibility;
+                      return next;
+                    });
+                  }
+                }}
+                targetDepartments={targetDepartments}
+                onDepartmentsChange={(depts) => {
+                  setTargetDepartments(depts);
+                  if (errors.visibility && depts.length > 0) {
+                    setErrors((prev) => {
+                      const next = { ...prev };
+                      delete next.visibility;
+                      return next;
+                    });
+                  }
+                }}
+                defaultDepartment={currentUser?.department || ''}
+                error={errors.visibility}
+              />
+
               <div>
                 <button type="submit" className="btn btn-primary">
                   Submit Team Application
@@ -495,8 +559,15 @@ export function HackathonsPage() {
             </div>
           </div>
 
+          {visibleApplications.length === 0 ? (
+            <div className="card">
+              <p className="card-muted">
+                No visible hackathon applications match your current connections or department.
+              </p>
+            </div>
+          ) : (
           <div className="card-grid">
-            {applications.map((app) => {
+            {visibleApplications.map((app) => {
               const canDeleteApp = isStudent && isApplicationOwner(app, currentUser);
               return (
               <article key={app.id} className="card">
@@ -504,6 +575,9 @@ export function HackathonsPage() {
                   <div className="tag-list">
                     <span className="tag">{app.domain || app.track}</span>
                     {app.projectType && <span className="tag">{app.projectType}</span>}
+                    <span className="tag">
+                      {getVisibilityBadgeLabel(app.visibility, app.targetDepartments)}
+                    </span>
                   </div>
                   <span
                     className={`tag ${
@@ -579,6 +653,7 @@ export function HackathonsPage() {
               );
             })}
           </div>
+          )}
         </section>
       </div>
 

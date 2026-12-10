@@ -3,8 +3,13 @@ import { Link } from 'react-router-dom';
 import { PageMeta } from '../components/PageMeta';
 import { SkeletonCard } from '../components/Skeleton';
 import { ConfirmModal } from '../components/ConfirmModal';
+import { ProfileCardLinks } from '../components/ProfileCardLinks';
 import { useAppData } from '../context/AppDataContext';
 import { useToast } from '../hooks/useToast';
+import {
+  normalizeHttpUrl,
+  validateProfessionalLinkSet,
+} from '../utils/professionalLinks';
 import { CAMPUS_BRANCHES, TOTAL_CAMPUS_BRANCHES, matchesBranch } from '../data/mockData';
 import './DirectoryPages.css';
 import './ProfileDetailPage.css';
@@ -35,6 +40,9 @@ export function AlumniPage() {
     graduationYear: '2023',
     location: 'Bengaluru, India',
     skillsText: 'java, spring boot, redis',
+    linkedinUrl: '',
+    githubUrl: '',
+    portfolioUrl: '',
     bio: '',
   });
 
@@ -46,6 +54,11 @@ export function AlumniPage() {
         title: 'Missing Fields',
         message: 'Name, Role, and Company are required.',
       });
+      return;
+    }
+    const linkErr = validateProfessionalLinkSet(newAlumniForm);
+    if (linkErr) {
+      showToast({ type: 'error', title: linkErr.title, message: linkErr.message });
       return;
     }
     const skills = newAlumniForm.skillsText
@@ -61,6 +74,9 @@ export function AlumniPage() {
       graduationYear: newAlumniForm.graduationYear.trim() || '2023',
       location: newAlumniForm.location.trim() || 'Bengaluru, India',
       skills: skills.length > 0 ? skills : ['java', 'spring boot', 'redis'],
+      linkedinUrl: normalizeHttpUrl(newAlumniForm.linkedinUrl),
+      githubUrl: normalizeHttpUrl(newAlumniForm.githubUrl),
+      portfolioUrl: normalizeHttpUrl(newAlumniForm.portfolioUrl),
       bio: newAlumniForm.bio.trim() || 'Alumni mentor happy to connect with students.',
     });
 
@@ -78,6 +94,9 @@ export function AlumniPage() {
       graduationYear: '2023',
       location: 'Bengaluru, India',
       skillsText: 'java, spring boot, redis',
+      linkedinUrl: '',
+      githubUrl: '',
+      portfolioUrl: '',
       bio: '',
     });
     setIsAddAlumniOpen(false);
@@ -276,6 +295,7 @@ export function AlumniPage() {
                       </span>
                     ))}
                   </div>
+                  <ProfileCardLinks person={person} />
                   <div className="card-actions-row">
                     <Link to={`/alumni/${person.id}`} className="btn btn-outline btn-sm">
                       View Profile
@@ -497,6 +517,58 @@ export function AlumniPage() {
                   value={newAlumniForm.skillsText}
                   onChange={(e) =>
                     setNewAlumniForm({ ...newAlumniForm, skillsText: e.target.value })
+                  }
+                />
+              </div>
+
+              <div className="modal-form-row">
+                <div className="form-group">
+                  <label htmlFor="new-alumni-linkedin" className="form-label">
+                    LinkedIn URL (Optional)
+                  </label>
+                  <input
+                    id="new-alumni-linkedin"
+                    type="text"
+                    inputMode="url"
+                    className="form-input"
+                    placeholder="https://www.linkedin.com/in/username"
+                    value={newAlumniForm.linkedinUrl}
+                    onChange={(e) =>
+                      setNewAlumniForm({ ...newAlumniForm, linkedinUrl: e.target.value })
+                    }
+                  />
+                </div>
+                <div className="form-group">
+                  <label htmlFor="new-alumni-github" className="form-label">
+                    GitHub URL (Optional)
+                  </label>
+                  <input
+                    id="new-alumni-github"
+                    type="text"
+                    inputMode="url"
+                    className="form-input"
+                    placeholder="https://github.com/username"
+                    value={newAlumniForm.githubUrl}
+                    onChange={(e) =>
+                      setNewAlumniForm({ ...newAlumniForm, githubUrl: e.target.value })
+                    }
+                  />
+                </div>
+              </div>
+
+              <div className="form-group">
+                <label htmlFor="new-alumni-portfolio" className="form-label">
+                  Portfolio URL (Optional)
+                </label>
+                <input
+                  id="new-alumni-portfolio"
+                  type="text"
+                  inputMode="url"
+                  className="form-input"
+                  placeholder="https://yourportfolio.dev"
+                  value={newAlumniForm.portfolioUrl}
+                  onChange={(e) =>
+                    setNewAlumniForm({ ...newAlumniForm, portfolioUrl: e.target.value })
                   }
                 />
               </div>

@@ -3,7 +3,9 @@ import { Link } from 'react-router-dom';
 import { PageMeta } from '../components/PageMeta';
 import { CopyButton } from '../components/CopyButton';
 import { ProfessionalLinksSection } from '../components/ProfessionalLinksSection';
-import { useAppData } from '../context/AppDataContext';
+import { VisibilitySelector } from '../components/VisibilitySelector';
+import { AlumniPostInteractions } from '../components/AlumniPostInteractions';
+import { useAppData, getVisibilityBadgeLabel } from '../context/AppDataContext';
 import { useToast } from '../hooks/useToast';
 import {
   formatLastUpdated,
@@ -12,6 +14,7 @@ import {
   isTeammateRequestActive,
 } from '../utils/dateFormat';
 import {
+  normalizeHttpUrl,
   validateLinkedInUrl,
   validateGitHubUrl,
   validatePortfolioUrl,
@@ -81,6 +84,10 @@ function buildFormFromUser(user) {
     preferredTrack: user?.preferredTrack || 'Campus Sustainability',
     teammateDeadline: user?.teammateDeadline || '',
     teammateNote: user?.teammateNote || '',
+    teammateVisibility: user?.teammateVisibility || 'public',
+    teammateDepartments: Array.isArray(user?.teammateDepartments)
+      ? user.teammateDepartments
+      : [],
     bio: user?.bio || '',
   };
 }
@@ -143,6 +150,10 @@ export function MyProfilePage() {
     domain: currentUser?.preferredTrack || 'Campus Sustainability',
     note: currentUser?.teammateNote || '',
     deadline: currentUser?.teammateDeadline || '',
+    visibility: currentUser?.teammateVisibility || 'public',
+    departments: Array.isArray(currentUser?.teammateDepartments)
+      ? currentUser.teammateDepartments
+      : [],
   });
   const [teammateError, setTeammateError] = useState('');
 
@@ -282,6 +293,8 @@ export function MyProfilePage() {
       if (formState.usn.trim() && !/^[A-Za-z0-9-]{5,20}$/.test(formState.usn.trim())) {
         nextErrors.usn = 'Enter a valid USN (5-20 alphanumeric characters, e.g. 1IP22CS042).';
       }
+      const liErr = validateLinkedInUrl(formState.linkedinUrl);
+      if (liErr) nextErrors.linkedinUrl = liErr;
       const ghErr = validateGitHubUrl(formState.githubUrl);
       if (ghErr) nextErrors.githubUrl = ghErr;
       const portErr = validatePortfolioUrl(formState.portfolioUrl);
@@ -314,6 +327,14 @@ export function MyProfilePage() {
           nextErrors.teammateDeadline = 'Mention a deadline for your teammate search.';
         } else if (isDeadlineExpired(formState.teammateDeadline)) {
           nextErrors.teammateDeadline = 'Deadline must be today or a future date.';
+        }
+        if (
+          formState.teammateVisibility === 'department' &&
+          (!Array.isArray(formState.teammateDepartments) ||
+            formState.teammateDepartments.length === 0)
+        ) {
+          nextErrors.teammateVisibility =
+            'Select at least one department for department-specific visibility.';
         }
       }
     }
@@ -369,9 +390,9 @@ export function MyProfilePage() {
       year: !isAlumni ? nextYearOrBatch || currentUser.year : currentUser.year,
       usn: formState.usn.trim().toUpperCase(),
       department: formState.department.trim(),
-      githubUrl: formState.githubUrl.trim(),
-      linkedinUrl: formState.linkedinUrl.trim(),
-      portfolioUrl: formState.portfolioUrl.trim(),
+      githubUrl: normalizeHttpUrl(formState.githubUrl),
+      linkedinUrl: normalizeHttpUrl(formState.linkedinUrl),
+      portfolioUrl: normalizeHttpUrl(formState.portfolioUrl),
       ...( !isAlumni
         ? {
             resumeUrl: formState.resumeUrl.trim(),
@@ -392,6 +413,11 @@ export function MyProfilePage() {
       preferredTrack: formState.preferredTrack.trim() || 'Campus Sustainability',
       teammateDeadline: formState.lookingForTeam ? formState.teammateDeadline : '',
       teammateNote: formState.lookingForTeam ? formState.teammateNote.trim() : '',
+      teammateVisibility: formState.lookingForTeam ? formState.teammateVisibility : 'public',
+      teammateDepartments:
+        formState.lookingForTeam && formState.teammateVisibility === 'department'
+          ? formState.teammateDepartments
+          : [],
       bio: formState.bio.trim(),
       certificates,
       experiences,
@@ -416,6 +442,13 @@ export function MyProfilePage() {
       domain: currentUser?.preferredTrack || 'Campus Sustainability',
       note: active ? currentUser?.teammateNote || '' : '',
       deadline: active ? currentUser?.teammateDeadline || '' : '',
+      visibility: active ? currentUser?.teammateVisibility || 'public' : 'public',
+      departments:
+        active && Array.isArray(currentUser?.teammateDepartments)
+          ? currentUser.teammateDepartments
+          : currentUser?.department
+          ? [currentUser.department]
+          : [],
     });
     setTeammateError('');
     setIsTeammateModalOpen(true);
@@ -431,18 +464,31 @@ export function MyProfilePage() {
       setTeammateError('Deadline must be today or a future date.');
       return;
     }
+    if (
+      teammateForm.visibility === 'department' &&
+      (!Array.isArray(teammateForm.departments) || teammateForm.departments.length === 0)
+    ) {
+      setTeammateError('Please select at least one department for department-specific visibility.');
+      return;
+    }
     updateCurrentUserProfile({
       lookingForTeam: true,
       preferredTrack: teammateForm.domain.trim() || 'Campus Sustainability',
       teammateNote: teammateForm.note.trim(),
       teammateDeadline: teammateForm.deadline,
+      teammateVisibility: teammateForm.visibility || 'public',
+      teammateDepartments:
+        teammateForm.visibility === 'department' ? teammateForm.departments : [],
     });
     setTeammateError('');
     setIsTeammateModalOpen(false);
     showToast({
       type: 'success',
       title: 'Teammate request posted',
-      message: `Visible on your student profile until ${formatLastUpdated(teammateForm.deadline)}.`,
+      message: `Visible (${getVisibilityBadgeLabel(
+        teammateForm.visibility,
+        teammateForm.departments
+      )}) until ${formatLastUpdated(teammateForm.deadline)}.`,
     });
   };
 
@@ -451,6 +497,8 @@ export function MyProfilePage() {
       lookingForTeam: false,
       teammateDeadline: '',
       teammateNote: '',
+      teammateVisibility: 'public',
+      teammateDepartments: [],
     });
     setIsTeammateModalOpen(false);
     showToast({
@@ -885,9 +933,17 @@ export function MyProfilePage() {
                   </h3>
                   <div className="hackathon-status-card">
                     <div className="status-info">
-                      <span className="tag badge-success">
-                        🟢 Looking for Teammates
-                      </span>
+                      <div className="tag-list">
+                        <span className="tag badge-success">
+                          🟢 Looking for Teammates
+                        </span>
+                        <span className="tag">
+                          {getVisibilityBadgeLabel(
+                            currentUser.teammateVisibility,
+                            currentUser.teammateDepartments
+                          )}
+                        </span>
+                      </div>
                       <p>
                         Domain:{' '}
                         <strong>{currentUser.preferredTrack || 'Campus Sustainability'}</strong>
@@ -1066,19 +1122,21 @@ export function MyProfilePage() {
                           {post.schedule && (
                             <div className="post-schedule-badge">🗓️ {post.schedule}</div>
                           )}
-                          <div className="post-stats-row">
-                            <span>❤️ {post.likesCount || 0} Likes</span>
-                            {post.linkUrl && (
-                              <a
-                                href={post.linkUrl}
-                                target="_blank"
-                                rel="noopener noreferrer"
-                                className="btn btn-outline btn-sm"
-                              >
-                                Open Resource Link ↗
-                              </a>
-                            )}
-                          </div>
+                          <AlumniPostInteractions
+                            post={post}
+                            extraActions={
+                              post.linkUrl ? (
+                                <a
+                                  href={post.linkUrl}
+                                  target="_blank"
+                                  rel="noopener noreferrer"
+                                  className="btn btn-outline btn-sm"
+                                >
+                                  Open Resource Link ↗
+                                </a>
+                              ) : null
+                            }
+                          />
                         </div>
                       ))}
                     </div>
@@ -1086,48 +1144,13 @@ export function MyProfilePage() {
                 </div>
               )}
 
-              {!isAlumni ? (
-                <ProfessionalLinksSection
-                  profile={currentUser}
-                  isOwner={true}
-                  allowEdit={false}
-                  isLoading={isLoadingLinks}
-                />
-              ) : (
-                (currentUser.githubUrl || currentUser.portfolioUrl) && (
-                  <section aria-labelledby="view-alumni-links-heading">
-                    <h3 id="view-alumni-links-heading" className="section-subheading">
-                      Verified Links
-                    </h3>
-                    <div className="profile-links-stack">
-                      {currentUser.githubUrl && (
-                        <div className="link-row">
-                          <a
-                            href={currentUser.githubUrl}
-                            target="_blank"
-                            rel="noopener noreferrer"
-                          >
-                            GitHub: {currentUser.githubUrl}
-                          </a>
-                          <CopyButton text={currentUser.githubUrl} label="Copy GitHub URL" />
-                        </div>
-                      )}
-                      {currentUser.portfolioUrl && (
-                        <div className="link-row">
-                          <a
-                            href={currentUser.portfolioUrl}
-                            target="_blank"
-                            rel="noopener noreferrer"
-                          >
-                            Portfolio: {currentUser.portfolioUrl}
-                          </a>
-                          <CopyButton text={currentUser.portfolioUrl} label="Copy portfolio URL" />
-                        </div>
-                      )}
-                    </div>
-                  </section>
-                )
-              )}
+              <ProfessionalLinksSection
+                profile={currentUser}
+                isOwner={true}
+                allowEdit={false}
+                showResume={!isAlumni}
+                isLoading={isLoadingLinks}
+              />
             </>
           ) : (
             /* EDIT MODE */
@@ -1502,11 +1525,64 @@ export function MyProfilePage() {
                       </div>
                     </div>
                   )}
+
+                  {formState.lookingForTeam && (
+                    <VisibilitySelector
+                      idPrefix="prof-tm-vis"
+                      label="Teammate Search Visibility"
+                      visibility={formState.teammateVisibility}
+                      onVisibilityChange={(val) =>
+                        setFormState({ ...formState, teammateVisibility: val })
+                      }
+                      targetDepartments={formState.teammateDepartments}
+                      onDepartmentsChange={(depts) =>
+                        setFormState({ ...formState, teammateDepartments: depts })
+                      }
+                      defaultDepartment={formState.department || currentUser?.department || ''}
+                      error={errors.teammateVisibility}
+                    />
+                  )}
                 </div>
               )}
 
-              {isAlumni ? (
+              <div className="profile-edit-subcard">
+                <div className="profile-subcard-header">
+                  <div>
+                    <h3 className="profile-subcard-title">Professional Links</h3>
+                    <p className="card-muted">
+                      {isAlumni
+                        ? 'Update your LinkedIn, GitHub, and portfolio links.'
+                        : 'Update your LinkedIn, GitHub, resume, and portfolio links.'}
+                    </p>
+                  </div>
+                </div>
                 <div className="two-col-grid">
+                  <div className="form-field">
+                    <label htmlFor="prof-linkedin" className="form-label">
+                      LinkedIn Profile URL{' '}
+                      <span className="field-optional">(Optional)</span>
+                    </label>
+                    <input
+                      ref={refs.linkedinUrl}
+                      id="prof-linkedin"
+                      type="text"
+                      inputMode="url"
+                      className={`form-input ${errors.linkedinUrl ? 'input-invalid' : ''}`}
+                      placeholder="https://www.linkedin.com/in/your-handle"
+                      value={formState.linkedinUrl}
+                      onChange={(e) =>
+                        setFormState({ ...formState, linkedinUrl: e.target.value })
+                      }
+                      aria-invalid={Boolean(errors.linkedinUrl)}
+                      aria-describedby={errors.linkedinUrl ? 'prof-linkedin-err' : undefined}
+                    />
+                    {errors.linkedinUrl && (
+                      <span id="prof-linkedin-err" className="field-error">
+                        {errors.linkedinUrl}
+                      </span>
+                    )}
+                  </div>
+
                   <div className="form-field">
                     <label htmlFor="prof-github" className="form-label">
                       GitHub URL <span className="field-optional">(Optional)</span>
@@ -1514,8 +1590,10 @@ export function MyProfilePage() {
                     <input
                       ref={refs.githubUrl}
                       id="prof-github"
-                      type="url"
+                      type="text"
+                      inputMode="url"
                       className={`form-input ${errors.githubUrl ? 'input-invalid' : ''}`}
+                      placeholder="https://github.com/your-handle"
                       value={formState.githubUrl}
                       onChange={(e) => setFormState({ ...formState, githubUrl: e.target.value })}
                       aria-invalid={Boolean(errors.githubUrl)}
@@ -1527,113 +1605,34 @@ export function MyProfilePage() {
                       </span>
                     )}
                   </div>
-
-                  <div className="form-field">
-                    <label htmlFor="prof-portfolio" className="form-label">
-                      Portfolio URL <span className="field-optional">(Optional)</span>
-                    </label>
-                    <input
-                      ref={refs.portfolioUrl}
-                      id="prof-portfolio"
-                      type="url"
-                      className={`form-input ${errors.portfolioUrl ? 'input-invalid' : ''}`}
-                      value={formState.portfolioUrl}
-                      onChange={(e) => setFormState({ ...formState, portfolioUrl: e.target.value })}
-                      aria-invalid={Boolean(errors.portfolioUrl)}
-                      aria-describedby={errors.portfolioUrl ? 'prof-port-err' : undefined}
-                    />
-                    {errors.portfolioUrl && (
-                      <span id="prof-port-err" className="field-error">
-                        {errors.portfolioUrl}
-                      </span>
-                    )}
-                  </div>
                 </div>
-              ) : (
-                <div className="profile-edit-subcard">
-                  <div className="profile-subcard-header">
-                    <div>
-                      <h3 className="profile-subcard-title">Professional Links</h3>
-                      <p className="card-muted">
-                        Update your LinkedIn, GitHub, resume, and portfolio links.
-                      </p>
-                    </div>
-                  </div>
-                  <div className="two-col-grid">
-                    <div className="form-field">
-                      <label htmlFor="prof-linkedin" className="form-label">
-                        LinkedIn Profile URL
-                      </label>
-                      <input
-                        ref={refs.linkedinUrl}
-                        id="prof-linkedin"
-                        type="text"
-                        inputMode="url"
-                        className={`form-input ${errors.linkedinUrl ? 'input-invalid' : ''}`}
-                        placeholder="https://www.linkedin.com/in/your-handle"
-                        value={formState.linkedinUrl}
-                        onChange={(e) =>
-                          setFormState({ ...formState, linkedinUrl: e.target.value })
-                        }
-                        aria-invalid={Boolean(errors.linkedinUrl)}
-                        aria-describedby={errors.linkedinUrl ? 'prof-linkedin-err' : undefined}
-                      />
-                      {errors.linkedinUrl && (
-                        <span id="prof-linkedin-err" className="field-error">
-                          {errors.linkedinUrl}
-                        </span>
-                      )}
-                    </div>
 
-                    <div className="form-field">
-                      <label htmlFor="prof-github" className="form-label">
-                        GitHub URL
-                      </label>
-                      <input
-                        ref={refs.githubUrl}
-                        id="prof-github"
-                        type="text"
-                        inputMode="url"
-                        className={`form-input ${errors.githubUrl ? 'input-invalid' : ''}`}
-                        placeholder="https://github.com/your-handle"
-                        value={formState.githubUrl}
-                        onChange={(e) => setFormState({ ...formState, githubUrl: e.target.value })}
-                        aria-invalid={Boolean(errors.githubUrl)}
-                        aria-describedby={errors.githubUrl ? 'prof-github-err' : undefined}
-                      />
-                      {errors.githubUrl && (
-                        <span id="prof-github-err" className="field-error">
-                          {errors.githubUrl}
-                        </span>
-                      )}
-                    </div>
-                  </div>
+                <div className="form-field">
+                  <label htmlFor="prof-portfolio" className="form-label">
+                    Portfolio URL <span className="field-optional">(Optional)</span>
+                  </label>
+                  <input
+                    ref={refs.portfolioUrl}
+                    id="prof-portfolio"
+                    type="text"
+                    inputMode="url"
+                    className={`form-input ${errors.portfolioUrl ? 'input-invalid' : ''}`}
+                    placeholder="https://yourportfolio.dev"
+                    value={formState.portfolioUrl}
+                    onChange={(e) =>
+                      setFormState({ ...formState, portfolioUrl: e.target.value })
+                    }
+                    aria-invalid={Boolean(errors.portfolioUrl)}
+                    aria-describedby={errors.portfolioUrl ? 'prof-port-err' : undefined}
+                  />
+                  {errors.portfolioUrl && (
+                    <span id="prof-port-err" className="field-error">
+                      {errors.portfolioUrl}
+                    </span>
+                  )}
+                </div>
 
-                  <div className="form-field">
-                    <label htmlFor="prof-portfolio" className="form-label">
-                      Portfolio URL <span className="field-optional">(Optional)</span>
-                    </label>
-                    <input
-                      ref={refs.portfolioUrl}
-                      id="prof-portfolio"
-                      type="text"
-                      inputMode="url"
-                      className={`form-input ${errors.portfolioUrl ? 'input-invalid' : ''}`}
-                      placeholder="https://yourportfolio.dev"
-                      value={formState.portfolioUrl}
-                      onChange={(e) =>
-                        setFormState({ ...formState, portfolioUrl: e.target.value })
-                      }
-                      aria-invalid={Boolean(errors.portfolioUrl)}
-                      aria-describedby={errors.portfolioUrl ? 'prof-port-err' : undefined}
-                    />
-                    {errors.portfolioUrl && (
-                      <span id="prof-port-err" className="field-error">
-                        {errors.portfolioUrl}
-                      </span>
-                    )}
-                  </div>
-
+                {!isAlumni && (
                   <div className="form-field">
                     <span className="form-label">Resume (PDF, DOC, DOCX or URL)</span>
                     <div className="pro-resume-mode-tabs" role="group" aria-label="Resume method">
@@ -1756,8 +1755,8 @@ export function MyProfilePage() {
                       </div>
                     )}
                   </div>
-                </div>
-              )}
+                )}
+              </div>
 
               {/* Skills Pill Chips */}
               <div className="form-field skills-pill-container" id="profile-skills-section">
@@ -2282,10 +2281,29 @@ export function MyProfilePage() {
                 <p className="card-muted" style={{ fontSize: '0.82rem', marginTop: '0.35rem' }}>
                   After this deadline date passes, your teammate request will automatically stop being visible on your student profile.
                 </p>
-                {teammateError && (
-                  <span className="field-error">{teammateError}</span>
-                )}
               </div>
+
+              <VisibilitySelector
+                idPrefix="tm-modal-vis"
+                label="Post Visibility (Who can see this teammate request)"
+                visibility={teammateForm.visibility}
+                onVisibilityChange={(val) => {
+                  setTeammateForm({ ...teammateForm, visibility: val });
+                  if (teammateError) setTeammateError('');
+                }}
+                targetDepartments={teammateForm.departments}
+                onDepartmentsChange={(depts) => {
+                  setTeammateForm({ ...teammateForm, departments: depts });
+                  if (teammateError && depts.length > 0) setTeammateError('');
+                }}
+                defaultDepartment={currentUser?.department || ''}
+              />
+
+              {teammateError && (
+                <span className="field-error" role="alert">
+                  {teammateError}
+                </span>
+              )}
 
               <div className="modal-actions">
                 {isTeammateRequestActive(currentUser) && (
