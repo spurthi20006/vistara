@@ -1,4 +1,5 @@
 import { useEffect } from 'react';
+import { useLocation } from 'react-router-dom';
 import { ScrollProgress } from './ScrollProgress';
 import { Navbar } from './Navbar';
 import { Footer } from './Footer';
@@ -25,6 +26,9 @@ function resizeTextareaElement(el) {
 }
 
 export function Layout({ children }) {
+  const location = useLocation();
+  const isMessagesRoute = location.pathname === '/messages';
+
   useEffect(() => {
     const syncAllTextareas = () => {
       document.querySelectorAll('textarea').forEach(resizeTextareaElement);
@@ -69,9 +73,9 @@ export function Layout({ children }) {
       <main id="main-content" tabIndex={-1}>
         {children}
       </main>
-      <Footer />
-      <BackToTop />
-      <FloatingContact />
+      {!isMessagesRoute && <Footer />}
+      {!isMessagesRoute && <BackToTop />}
+      {!isMessagesRoute && <FloatingContact />}
       <CookieBanner />
       <ToastContainer />
     </>

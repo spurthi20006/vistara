@@ -5,7 +5,7 @@ import { CopyButton } from '../components/CopyButton';
 import { ProfessionalLinksSection } from '../components/ProfessionalLinksSection';
 import { VisibilitySelector } from '../components/VisibilitySelector';
 import { AlumniPostInteractions } from '../components/AlumniPostInteractions';
-import { AlumniPostTagPicker } from '../components/AlumniPostTagPicker';
+import { AlumniPostTagPicker, PostHashtags } from '../components/AlumniPostTagPicker';
 import { useAppData, getVisibilityBadgeLabel } from '../context/AppDataContext';
 import { useToast } from '../hooks/useToast';
 import {
@@ -682,7 +682,7 @@ export function MyProfilePage() {
     }
     addAlumniPost({
       title: alumniPostForm.title,
-      category: alumniPostForm.category,
+      category: alumniPostForm.tags[0] || 'Alumni Post',
       tags: alumniPostForm.tags,
       content: alumniPostForm.content,
       linkUrl: alumniPostForm.linkUrl,
@@ -1071,18 +1071,12 @@ export function MyProfilePage() {
                       {myAlumniPosts.map((post) => (
                         <div key={post.id} className="alumni-profile-post-card">
                           <div className="post-header-line">
-                            <div className="tag-list">
-                              <span className="tag">{post.category}</span>
-                              {(post.tags || []).map((tag) => (
-                                <span key={tag} className="tag tag-sm">
-                                  #{tag}
-                                </span>
-                              ))}
-                            </div>
+                            <span className="tag">{post.category}</span>
                             <span className="card-muted">{post.createdAt}</span>
                           </div>
                           <h4 className="post-title">{post.title}</h4>
                           <p className="post-content">{post.content}</p>
+                          <PostHashtags tags={post.tags} />
                           {post.photoUrl && (
                             <div className="post-media-photo-wrap">
                               <img
@@ -2380,42 +2374,20 @@ export function MyProfilePage() {
                 />
               </div>
 
-              <div className="modal-form-row">
-                <div className="form-group">
-                  <label htmlFor="alumni-prof-cat" className="form-label">
-                    Category
-                  </label>
-                  <select
-                    id="alumni-prof-cat"
-                    className="form-select"
-                    value={alumniPostForm.category}
-                    onChange={(e) =>
-                      setAlumniPostForm({ ...alumniPostForm, category: e.target.value })
-                    }
-                  >
-                    <option value="Mentorship">Mentorship</option>
-                    <option value="Internship">Internship</option>
-                    <option value="Hiring & Referrals">Hiring &amp; Referrals</option>
-                    <option value="Industry Insights">Industry Insights</option>
-                    <option value="Research & Careers">Research &amp; Careers</option>
-                    <option value="General Advice">General Advice</option>
-                  </select>
-                </div>
-                <div className="form-group">
-                  <label htmlFor="alumni-prof-time" className="form-label">
-                    Session / Date (Optional)
-                  </label>
-                  <input
-                    id="alumni-prof-time"
-                    type="text"
-                    className="form-input"
-                    placeholder="e.g. Saturday · 6:00 PM"
-                    value={alumniPostForm.schedule}
-                    onChange={(e) =>
-                      setAlumniPostForm({ ...alumniPostForm, schedule: e.target.value })
-                    }
-                  />
-                </div>
+              <div className="form-group">
+                <label htmlFor="alumni-prof-time" className="form-label">
+                  Session / Date (Optional)
+                </label>
+                <input
+                  id="alumni-prof-time"
+                  type="text"
+                  className="form-input"
+                  placeholder="e.g. Saturday · 6:00 PM"
+                  value={alumniPostForm.schedule}
+                  onChange={(e) =>
+                    setAlumniPostForm({ ...alumniPostForm, schedule: e.target.value })
+                  }
+                />
               </div>
 
               <AlumniPostTagPicker

@@ -3,7 +3,6 @@ import { Link } from 'react-router-dom';
 import { PageMeta } from '../components/PageMeta';
 import { SkeletonCard } from '../components/Skeleton';
 import { ConfirmModal } from '../components/ConfirmModal';
-import { ProfileCardLinks } from '../components/ProfileCardLinks';
 import { useAppData } from '../context/AppDataContext';
 import { useToast } from '../hooks/useToast';
 import {
@@ -224,14 +223,16 @@ export function AlumniPage() {
               ))}
             </select>
           </div>
-          <button
-            type="button"
-            className="btn btn-primary btn-sm btn-add-profile filter-bar-action"
-            onClick={() => setIsAddAlumniOpen(true)}
-            aria-label="Add new alumni profile"
-          >
-            + Add Alumni Profile
-          </button>
+          {!currentUser && (
+            <button
+              type="button"
+              className="btn btn-primary btn-sm btn-add-profile filter-bar-action"
+              onClick={() => setIsAddAlumniOpen(true)}
+              aria-label="Add new alumni profile"
+            >
+              + Add Alumni Profile
+            </button>
+          )}
         </div>
 
         {isLoading ? (
@@ -295,7 +296,6 @@ export function AlumniPage() {
                       </span>
                     ))}
                   </div>
-                  <ProfileCardLinks person={person} />
                   <div className="card-actions-row">
                     <Link to={`/alumni/${person.id}`} className="btn btn-outline btn-sm">
                       View Profile
@@ -380,7 +380,7 @@ export function AlumniPage() {
       />
 
       {/* Add Alumni Profile Modal */}
-      {isAddAlumniOpen && (
+      {!currentUser && isAddAlumniOpen && (
         <div
           className="modal-backdrop"
           role="dialog"

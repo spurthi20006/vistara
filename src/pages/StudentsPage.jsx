@@ -3,7 +3,6 @@ import { Link, useNavigate } from 'react-router-dom';
 import { PageMeta } from '../components/PageMeta';
 import { SkeletonCard } from '../components/Skeleton';
 import { ConfirmModal } from '../components/ConfirmModal';
-import { ProfileCardLinks } from '../components/ProfileCardLinks';
 import { useAppData } from '../context/AppDataContext';
 import { useToast } from '../hooks/useToast';
 import {
@@ -236,14 +235,16 @@ export function StudentsPage() {
               ))}
             </select>
           </div>
-          <button
-            type="button"
-            className="btn btn-primary btn-sm btn-add-profile filter-bar-action"
-            onClick={() => setIsAddStudentOpen(true)}
-            aria-label="Add new student profile"
-          >
-            + Add Student Profile
-          </button>
+          {!currentUser && (
+            <button
+              type="button"
+              className="btn btn-primary btn-sm btn-add-profile filter-bar-action"
+              onClick={() => setIsAddStudentOpen(true)}
+              aria-label="Add new student profile"
+            >
+              + Add Student Profile
+            </button>
+          )}
         </div>
 
         {isLoading ? (
@@ -303,7 +304,6 @@ export function StudentsPage() {
                       </span>
                     ))}
                   </div>
-                  <ProfileCardLinks person={student} />
                   <div className="card-actions-row">
                     <Link to={`/students/${student.id}`} className="btn btn-primary btn-sm">
                       Open Student Profile
@@ -396,7 +396,7 @@ export function StudentsPage() {
       />
 
       {/* Add Student Profile Modal */}
-      {isAddStudentOpen && (
+      {!currentUser && isAddStudentOpen && (
         <div
           className="modal-backdrop"
           role="dialog"

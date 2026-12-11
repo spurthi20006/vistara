@@ -3,6 +3,7 @@ import { PageMeta } from '../components/PageMeta';
 import { CopyButton } from '../components/CopyButton';
 import { ProfessionalLinksSection } from '../components/ProfessionalLinksSection';
 import { AlumniPostInteractions } from '../components/AlumniPostInteractions';
+import { PostHashtags } from '../components/AlumniPostTagPicker';
 import {
   useAppData,
   canViewScopedPost,
@@ -260,18 +261,12 @@ export function ProfileDetailPage({ kind }) {
                 {authorPosts.map((post) => (
                   <div key={post.id} className="profile-post-card">
                     <div className="post-header-line">
-                      <div className="tag-list">
-                        <span className="tag">{post.category}</span>
-                        {(post.tags || []).map((tag) => (
-                          <span key={tag} className="tag tag-sm">
-                            #{tag}
-                          </span>
-                        ))}
-                      </div>
+                      <span className="tag">{post.category}</span>
                       <time className="card-muted">{post.createdAt}</time>
                     </div>
                     <h3 className="profile-post-title">{post.title}</h3>
                     <p className="profile-post-content">{post.content}</p>
+                    <PostHashtags tags={post.tags} />
 
                     {/* Post Photo Attachment */}
                     {post.photoUrl && (

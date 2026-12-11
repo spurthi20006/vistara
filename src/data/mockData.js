@@ -7,7 +7,6 @@ export const UNIVERSITY_CONTACT = {
   officePhoneDisplay: '+91 11 2659 7135',
   officePhoneHref: 'tel:+911126597135',
   email: 'connect@vistara.edu.in',
-  supportHours: 'Mon - Fri, 9:30 AM - 6:00 PM IST',
   address: 'Academic Block C, Room 204, Shamanur Road, Davanagere, Karnataka 577004',
 };
 

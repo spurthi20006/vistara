@@ -74,3 +74,21 @@ export function AlumniPostTagPicker({ selectedTags = [], onChange }) {
     </div>
   );
 }
+
+/**
+ * Displays hashtags directly below the post caption/about text.
+ */
+export function PostHashtags({ tags }) {
+  const safeTags = Array.isArray(tags) ? tags.filter(Boolean) : [];
+  if (safeTags.length === 0) return null;
+
+  return (
+    <p className="post-hashtags-line" aria-label="Post hashtags">
+      {safeTags.map((tag) => (
+        <span key={tag} className="post-hashtag-item">
+          #{String(tag).replace(/^#/, '')}
+        </span>
+      ))}
+    </p>
+  );
+}

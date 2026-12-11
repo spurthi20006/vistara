@@ -99,7 +99,6 @@ export function Footer() {
             &copy; {currentYear} {UNIVERSITY_CONTACT.brandName}. Built for student and alumni
             collaboration.
           </p>
-          <p className="footer-hours">{UNIVERSITY_CONTACT.supportHours}</p>
         </div>
       </div>
     </footer>

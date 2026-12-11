@@ -1,25 +1,25 @@
 :root {
-  /* Palette: Midnight Indigo (#282B4A) & Vanilla (#EEEBDA) */
-  --indigo-950: #16182b;
-  --indigo-900: #1e2038;
-  --indigo-800: #282b4a;
-  --indigo-700: #363a63;
-  --indigo-600: #474c7d;
+  /* Palette: Midnight Indigo (#1E2642) & Warm Cream (#F7F5EE) */
+  --indigo-950: #14192d;
+  --indigo-900: #181f38;
+  --indigo-800: #1e2642;
+  --indigo-700: #2b3559;
+  --indigo-600: #3d4873;
   --indigo-200: #c5c8e3;
 
-  --vanilla-50: #faf9f2;
-  --vanilla-100: #f6f4e8;
+  --vanilla-50: #fcfbf7;
+  --vanilla-100: #f7f5ee;
   --vanilla-200: #eeebda;
-  --vanilla-300: #e2dec5;
+  --vanilla-300: #e5e1ce;
   --vanilla-400: #c9c3a3;
 
   /* Semantic theme tokens - Light */
-  --bg-page: var(--vanilla-200);
-  --bg-surface: var(--vanilla-50);
+  --bg-page: #f7f5ee;
+  --bg-surface: #ffffff;
   --bg-surface-elevated: #ffffff;
   --bg-surface-alt: var(--vanilla-300);
-  --bg-nav: rgba(246, 244, 232, 0.96);
-  --bg-hero: var(--indigo-800);
+  --bg-nav: #1e2642;
+  --bg-hero: #1e2642;
 
   --text-primary: var(--indigo-800);
   --text-secondary: #43476b;
@@ -79,8 +79,8 @@
   --radius-pill: 9999px;
 
   /* Layout & z-index */
-  --container-max: 1200px;
-  --header-height: 72px;
+  --container-max: 1280px;
+  --header-height: 64px;
   --z-sticky: 100;
   --z-progress: 120;
   --z-dropdown: 140;

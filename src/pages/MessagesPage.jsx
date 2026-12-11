@@ -49,25 +49,10 @@ export function MessagesPage() {
     });
   }, [alumni, students, currentUser?.id, messagesByThread]);
 
-  const historyCount = useMemo(
-    () =>
-      allContacts.filter((person) => {
-        const thread = (messagesByThread && messagesByThread[getThreadKeyForId(person.id)]) || [];
-        return thread.length > 0;
-      }).length,
-    [allContacts, messagesByThread]
-  );
-
   const contacts = useMemo(() => {
     const q = searchTerm.trim().toLowerCase();
     return allContacts.filter((person) => {
-      const thread = (messagesByThread && messagesByThread[getThreadKeyForId(person.id)]) || [];
-      if (roleFilter === 'history' && thread.length === 0) return false;
-      if (
-        roleFilter !== 'all' &&
-        roleFilter !== 'history' &&
-        person.contactType !== roleFilter
-      ) {
+      if (roleFilter !== 'all' && person.contactType !== roleFilter) {
         return false;
       }
       if (!q) return true;
@@ -77,7 +62,7 @@ export function MessagesPage() {
           : `${person.year} ${person.department}`;
       return `${person.name} ${roleInfo}`.toLowerCase().includes(q);
     });
-  }, [allContacts, roleFilter, searchTerm, messagesByThread]);
+  }, [allContacts, roleFilter, searchTerm]);
 
   const requestedContactId = searchParams.get('to');
 
@@ -145,24 +130,24 @@ export function MessagesPage() {
   };
 
   return (
-    <section className="page-section">
+    <section className="messages-fullscreen-page">
       <PageMeta
         title="Messages"
         description="Direct messaging and conversation history between students and alumni on Vistara."
       />
-      <div className="container">
-        <h1 className="sr-only">Messages</h1>
+      <h1 className="sr-only">Messages</h1>
 
-        <div className="messages-shell">
-          <aside className="card messages-sidebar" aria-label="Conversations">
+      <div className="messages-shell">
+        <aside className="messages-sidebar" aria-label="Conversations">
             <div className="messages-sidebar-head">
+              <h2 className="messages-sidebar-title">Chats</h2>
               <label htmlFor="messages-contact-search" className="sr-only">
                 Search students and alumni
               </label>
               <input
                 id="messages-contact-search"
                 type="search"
-                className="form-input"
+                className="form-input messages-search-input"
                 placeholder="Search students & alumni..."
                 value={searchTerm}
                 onChange={(e) => setSearchTerm(e.target.value)}
@@ -170,7 +155,6 @@ export function MessagesPage() {
               <div className="messages-role-tabs" role="group" aria-label="Filter conversations">
                 {[
                   { key: 'all', label: 'All' },
-                  { key: 'history', label: `History (${historyCount})` },
                   { key: 'student', label: 'Students' },
                   { key: 'alumni', label: 'Alumni' },
                 ].map((tab) => (
@@ -192,9 +176,7 @@ export function MessagesPage() {
             <div className="messages-contact-list" role="list">
               {contacts.length === 0 ? (
                 <p className="card-muted messages-empty-list">
-                  {roleFilter === 'history'
-                    ? 'No conversation history yet. Select a student or alumnus to send your first message.'
-                    : 'No matching contacts found.'}
+                  No matching contacts found.
                 </p>
               ) : (
                 contacts.map((person) => {
@@ -245,7 +227,7 @@ export function MessagesPage() {
             </div>
           </aside>
 
-          <div className="card messages-chat-panel">
+          <div className="messages-chat-panel">
             {selectedContact ? (
               <>
                 <header className="messages-chat-header">
@@ -356,7 +338,6 @@ export function MessagesPage() {
                 <p className="card-muted">Select a student or alumnus to start messaging.</p>
               </div>
             )}
-          </div>
         </div>
       </div>
 

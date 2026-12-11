@@ -1,5 +1,5 @@
 .profile-detail-container {
-  max-width: 880px;
+  max-width: var(--container-max);
   display: flex;
   flex-direction: column;
   gap: var(--space-5);
@@ -534,27 +534,27 @@
   padding: var(--space-2) 0;
 }
 
-/* Dark pill matching user screenshot */
+/* Skill pill chips */
 .skill-dark-pill {
   display: inline-flex;
   align-items: center;
   gap: 0.4rem;
-  background-color: #2b2e35;
-  color: #f1f5f9;
+  background-color: #e6e8f3;
+  color: var(--indigo-800, #282b4a);
   font-size: 0.88rem;
   font-weight: 600;
   letter-spacing: 0.01em;
   padding: 0.32rem 0.85rem;
   border-radius: 9999px;
-  border: 1px solid #3d424d;
-  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.22);
+  border: 1px solid rgba(40, 43, 74, 0.2);
+  box-shadow: 0 1px 2px rgba(40, 43, 74, 0.06);
   transition: all 0.15s ease;
   user-select: none;
 }
 
 .skill-dark-pill:hover {
-  background-color: #353942;
-  border-color: #525866;
+  background-color: #dce0ef;
+  border-color: rgba(40, 43, 74, 0.35);
   transform: translateY(-1px);
 }
 
@@ -565,7 +565,7 @@
 .skill-pill-remove {
   background: transparent;
   border: none;
-  color: #94a3b8;
+  color: #585c7e;
   font-size: 1.15rem;
   line-height: 1;
   padding: 0;
@@ -574,6 +574,21 @@
   align-items: center;
   justify-content: center;
   transition: color 0.15s ease;
+}
+
+:root[data-theme='dark'] .skill-dark-pill {
+  background-color: #363a63;
+  color: #eeebda;
+  border-color: rgba(238, 235, 218, 0.28);
+}
+
+:root[data-theme='dark'] .skill-dark-pill:hover {
+  background-color: #474c7d;
+  border-color: rgba(238, 235, 218, 0.45);
+}
+
+:root[data-theme='dark'] .skill-pill-remove {
+  color: #c5c8e3;
 }
 
 .skill-pill-remove:hover {

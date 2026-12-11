@@ -30,13 +30,37 @@ export function Navbar() {
   const isAuthPage = location.pathname === '/login' || location.pathname === '/register';
 
   const [mobileOpen, setMobileOpen] = useState(false);
+  const [userMenuOpen, setUserMenuOpen] = useState(false);
   const mobilePanelRef = useRef(null);
+  const userMenuRef = useRef(null);
 
   const closeMobileMenu = useCallback(() => {
     setMobileOpen(false);
   }, []);
 
   useFocusTrap(mobilePanelRef, mobileOpen, closeMobileMenu);
+
+  useEffect(() => {
+    if (!userMenuOpen) return undefined;
+    const handleOutside = (event) => {
+      if (userMenuRef.current && !userMenuRef.current.contains(event.target)) {
+        setUserMenuOpen(false);
+      }
+    };
+    const handleEsc = (event) => {
+      if (event.key === 'Escape') setUserMenuOpen(false);
+    };
+    document.addEventListener('mousedown', handleOutside);
+    document.addEventListener('keydown', handleEsc);
+    return () => {
+      document.removeEventListener('mousedown', handleOutside);
+      document.removeEventListener('keydown', handleEsc);
+    };
+  }, [userMenuOpen]);
+
+  useEffect(() => {
+    setUserMenuOpen(false);
+  }, [location.pathname]);
 
   useEffect(() => {
     if (!mobileOpen) return undefined;
@@ -52,14 +76,25 @@ export function Navbar() {
     if (currentUser?.role === 'alumni') {
       items = items.filter((item) => item.to !== '/communities' && item.to !== '/hackathons');
     }
-    if (currentUser) {
-      items.push({ to: '/profile', label: 'My Profile' });
-    }
     return items;
   }, [currentUser]);
 
+  const mobileNavItems = useMemo(() => {
+    if (!currentUser) return roleNavItems;
+    return [...roleNavItems, { to: '/profile', label: 'My Profile' }];
+  }, [roleNavItems, currentUser]);
+
+  const roleShortLabel = currentUser?.roleLabel?.split(' ')[0] || 'Member';
+  const avatarInitials = (currentUser?.name || 'V')
+    .split(' ')
+    .filter(Boolean)
+    .slice(0, 2)
+    .map((p) => p[0].toUpperCase())
+    .join('');
+
   const handleLogout = () => {
     logout();
+    setUserMenuOpen(false);
     closeMobileMenu();
     showToast({
       type: 'info',
@@ -71,21 +106,49 @@ export function Navbar() {
 
   return (
     <header className={`site-header ${scrollY > 10 ? 'is-scrolled' : ''}`}>
-      <div className="container navbar-top-row">
-        <Link to="/" className="navbar-brand" aria-label="Vistara home">
-          <span className="brand-mark" aria-hidden="true">
-            V
-          </span>
-          <span className="brand-text">Vistara</span>
-        </Link>
+      <div className="container navbar-single-row">
+        <div className="navbar-left-group">
+          <Link to="/" className="navbar-brand" aria-label="Vistara home">
+            <span className="brand-mark" aria-hidden="true">
+              V
+            </span>
+            <span className="brand-text">Vistara</span>
+          </Link>
 
-        {currentUser && !isAuthPage && (
-          <div className="navbar-desktop-search">
-            <SiteSearch />
-          </div>
-        )}
+          {currentUser && !isAuthPage && (
+            <nav className="navbar-inline-nav" aria-label="Main navigation">
+              {roleNavItems.map((item) => (
+                <NavLink
+                  key={item.to}
+                  to={item.to}
+                  end={item.end}
+                  className={({ isActive }) => `nav-link ${isActive ? 'is-active' : ''}`}
+                >
+                  {item.label}
+                </NavLink>
+              ))}
+            </nav>
+          )}
+        </div>
 
-        <div className="navbar-actions">
+        <div className="navbar-right-group">
+          {currentUser && !isAuthPage && (
+            <div className="navbar-desktop-search">
+              <SiteSearch />
+            </div>
+          )}
+
+          {currentUser?.role === 'alumni' && !isAuthPage && (
+            <button
+              type="button"
+              className="btn-navbar-post"
+              onClick={() => navigate('/?compose=1')}
+              aria-label="Create alumni broadcast post"
+            >
+              + Post
+            </button>
+          )}
+
           <button
             type="button"
             className="theme-toggle-btn"
@@ -94,7 +157,7 @@ export function Navbar() {
             title={theme === 'dark' ? 'Switch to light theme' : 'Switch to dark theme'}
           >
             {theme === 'dark' ? (
-              <svg width="20" height="20" viewBox="0 0 24 24" fill="none" aria-hidden="true">
+              <svg width="17" height="17" viewBox="0 0 24 24" fill="none" aria-hidden="true">
                 <circle cx="12" cy="12" r="4" stroke="currentColor" strokeWidth="2" />
                 <path
                   d="M12 2v2M12 20v2M4.93 4.93l1.41 1.41M17.66 17.66l1.41 1.41M2 12h2M20 12h2M6.34 17.66l-1.41 1.41M19.07 4.93l-1.41 1.41"
@@ -104,7 +167,7 @@ export function Navbar() {
                 />
               </svg>
             ) : (
-              <svg width="20" height="20" viewBox="0 0 24 24" fill="none" aria-hidden="true">
+              <svg width="17" height="17" viewBox="0 0 24 24" fill="none" aria-hidden="true">
                 <path
                   d="M21 12.79A9 9 0 1 1 11.21 3a7 7 0 0 0 9.79 9.79z"
                   stroke="currentColor"
@@ -118,19 +181,78 @@ export function Navbar() {
           </button>
 
           {currentUser ? (
-            <button
-              type="button"
-              className="btn btn-outline btn-sm desktop-logout-btn"
-              onClick={handleLogout}
-            >
-              Sign out ({currentUser.roleLabel.split(' ')[0]})
-            </button>
+            <div className="navbar-user-menu" ref={userMenuRef}>
+              <button
+                type="button"
+                className="navbar-user-trigger"
+                onClick={() => setUserMenuOpen((prev) => !prev)}
+                aria-expanded={userMenuOpen}
+                aria-haspopup="menu"
+                aria-label={`${currentUser.name} account menu`}
+              >
+                {currentUser.avatar ? (
+                  <img
+                    src={currentUser.avatar}
+                    alt=""
+                    width="28"
+                    height="28"
+                    className="navbar-user-avatar"
+                  />
+                ) : (
+                  <span className="navbar-user-initials" aria-hidden="true">
+                    {avatarInitials}
+                  </span>
+                )}
+                <span className="navbar-user-role">{roleShortLabel}</span>
+                <svg
+                  className="navbar-user-chevron"
+                  width="14"
+                  height="14"
+                  viewBox="0 0 24 24"
+                  fill="none"
+                  aria-hidden="true"
+                >
+                  <path
+                    d="m6 9 6 6 6-6"
+                    stroke="currentColor"
+                    strokeWidth="2.2"
+                    strokeLinecap="round"
+                    strokeLinejoin="round"
+                  />
+                </svg>
+              </button>
+
+              {userMenuOpen && (
+                <div className="navbar-user-dropdown" role="menu" aria-label="Account actions">
+                  <div className="navbar-user-summary">
+                    <strong>{currentUser.name}</strong>
+                    <span>{currentUser.roleLabel}</span>
+                  </div>
+                  <Link
+                    to="/profile"
+                    role="menuitem"
+                    className="navbar-dropdown-item"
+                    onClick={() => setUserMenuOpen(false)}
+                  >
+                    My Profile
+                  </Link>
+                  <button
+                    type="button"
+                    role="menuitem"
+                    className="navbar-dropdown-item navbar-dropdown-signout"
+                    onClick={handleLogout}
+                  >
+                    Sign out ({roleShortLabel})
+                  </button>
+                </div>
+              )}
+            </div>
           ) : (
             <div className="navbar-auth-btns">
-              <Link to="/login" className="btn btn-outline btn-sm navbar-login-btn">
+              <Link to="/login" className="btn btn-sm navbar-login-btn">
                 Login
               </Link>
-              <Link to="/register" className="btn btn-primary btn-sm navbar-register-btn">
+              <Link to="/register" className="btn btn-sm navbar-register-btn">
                 Sign Up
               </Link>
             </div>
@@ -145,7 +267,7 @@ export function Navbar() {
               aria-controls="mobile-nav-drawer"
               aria-label="Open navigation menu"
             >
-              <svg width="22" height="22" viewBox="0 0 24 24" fill="none" aria-hidden="true">
+              <svg width="20" height="20" viewBox="0 0 24 24" fill="none" aria-hidden="true">
                 <path
                   d="M4 6h16M4 12h16M4 18h16"
                   stroke="currentColor"
@@ -159,26 +281,9 @@ export function Navbar() {
       </div>
 
       {currentUser && !isAuthPage && (
-        <>
-          <div className="container navbar-mobile-search">
-            <SiteSearch />
-          </div>
-
-          <nav className="navbar-desktop-nav" aria-label="Main navigation">
-            <div className="container navbar-nav-list">
-              {roleNavItems.map((item) => (
-                <NavLink
-                  key={item.to}
-                  to={item.to}
-                  end={item.end}
-                  className={({ isActive }) => `nav-link ${isActive ? 'is-active' : ''}`}
-                >
-                  {item.label}
-                </NavLink>
-              ))}
-            </div>
-          </nav>
-        </>
+        <div className="container navbar-mobile-search">
+          <SiteSearch />
+        </div>
       )}
 
       {mobileOpen && (
@@ -225,7 +330,7 @@ export function Navbar() {
             )}
 
             <nav aria-label="Mobile navigation links" className="mobile-nav-links">
-              {roleNavItems.map((item) => (
+              {mobileNavItems.map((item) => (
                 <NavLink
                   key={item.to}
                   to={item.to}

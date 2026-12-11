@@ -1,13 +1,25 @@
+.messages-fullscreen-page {
+  width: 100%;
+  padding: 0;
+  margin: 0;
+  border-top: 1px solid var(--border-color);
+  background-color: var(--bg-surface);
+}
+
 .messages-shell {
   display: grid;
   grid-template-columns: minmax(0, 1fr);
-  gap: var(--space-5);
+  gap: 0;
   align-items: stretch;
+  width: 100%;
+  min-height: calc(100dvh - 65px);
 }
 
 @media (min-width: 768px) {
   .messages-shell {
-    grid-template-columns: minmax(260px, 320px) minmax(0, 1fr);
+    grid-template-columns: minmax(280px, 1fr) minmax(0, 2fr);
+    height: calc(100dvh - 65px);
+    min-height: 540px;
   }
 }
 
@@ -16,33 +28,60 @@
   display: flex;
   flex-direction: column;
   gap: var(--space-3);
-  max-height: 620px;
+  height: 100%;
+  min-height: 360px;
+  max-height: 460px;
+  background-color: var(--bg-surface);
+  border-bottom: 1px solid var(--border-color);
+}
+
+@media (min-width: 768px) {
+  .messages-sidebar {
+    max-height: none;
+    border-bottom: none;
+    border-right: 1px solid var(--border-color);
+  }
 }
 
 .messages-sidebar-head {
   flex-shrink: 0;
   display: flex;
   flex-direction: column;
-  gap: var(--space-2);
+  gap: var(--space-3);
+}
+
+.messages-sidebar-title {
+  margin: 0;
+  font-size: 1.4rem;
+  font-weight: 800;
+  color: var(--text-primary);
+  letter-spacing: -0.02em;
+}
+
+.messages-search-input {
+  border-radius: var(--radius-pill);
+  padding: 0.6rem 1.05rem;
+  font-size: 0.96rem;
 }
 
 .messages-role-tabs {
   display: flex;
   flex-wrap: wrap;
-  gap: var(--space-1);
+  gap: var(--space-2);
 }
 
 .messages-role-tab {
   flex: 1 1 auto;
-  min-height: 36px;
-  padding: 0.35rem 0.5rem;
-  font-size: 0.78rem;
+  min-height: 38px;
+  padding: 0.4rem 0.75rem;
+  font-size: 0.9rem;
+  border-radius: var(--radius-pill);
 }
 
 .messages-contact-list {
   display: flex;
   flex-direction: column;
-  gap: var(--space-2);
+  gap: 0.3rem;
   overflow-y: auto;
   min-height: 0;
 }
@@ -51,12 +90,12 @@
   width: 100%;
   text-align: left;
   display: flex;
-  align-items: flex-start;
+  align-items: center;
   gap: var(--space-3);
-  padding: var(--space-3);
+  padding: 0.75rem 0.85rem;
   border-radius: var(--radius-md);
-  border: 1px solid var(--border-color);
-  background-color: var(--bg-surface-elevated);
+  border: 1px solid transparent;
+  background-color: transparent;
   color: var(--text-primary);
   cursor: pointer;
   transition: background-color var(--transition-fast), border-color var(--transition-fast);
@@ -64,7 +103,6 @@
 
 .messages-contact-item:hover {
   background-color: var(--accent-soft);
-  border-color: var(--border-strong);
 }
 
 .messages-contact-item.is-active {
@@ -74,8 +112,8 @@
 }
 
 .messages-contact-avatar {
-  width: 44px;
-  height: 44px;
+  width: 48px;
+  height: 48px;
   border-radius: 50%;
   object-fit: cover;
   border: 2px solid var(--border-strong);
@@ -87,7 +125,7 @@
   flex: 1;
   display: flex;
   flex-direction: column;
-  gap: 0.15rem;
+  gap: 0.2rem;
 }
 
 .messages-contact-top {
@@ -99,16 +137,16 @@
 
 .messages-contact-name {
   font-weight: 700;
-  font-size: 0.95rem;
+  font-size: 1.04rem;
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
 }
 
 .messages-count-badge {
-  font-size: 0.75rem;
+  font-size: 0.82rem;
   font-weight: 700;
-  padding: 0.1rem 0.45rem;
+  padding: 0.15rem 0.55rem;
   border-radius: var(--radius-pill);
   background-color: var(--accent-soft);
   color: inherit;
@@ -120,8 +158,8 @@
 }
 
 .messages-contact-sub {
-  font-size: 0.8rem;
-  opacity: 0.85;
+  font-size: 0.88rem;
+  opacity: 0.88;
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
@@ -136,8 +174,8 @@
 }
 
 .messages-contact-preview {
-  font-size: 0.82rem;
-  opacity: 0.75;
+  font-size: 0.88rem;
+  opacity: 0.78;
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
@@ -146,8 +184,8 @@
 }
 
 .messages-contact-time {
-  font-size: 0.72rem;
-  opacity: 0.7;
+  font-size: 0.78rem;
+  opacity: 0.72;
   white-space: nowrap;
   flex-shrink: 0;
 }
@@ -189,8 +227,10 @@
   padding: 0;
   display: flex;
   flex-direction: column;
-  height: 620px;
+  height: 100%;
+  min-height: 500px;
   overflow: hidden;
+  background-color: var(--bg-page);
 }
 
 .messages-chat-header {
@@ -213,12 +253,13 @@
 
 .messages-chat-name {
   margin: 0;
-  font-size: 1.05rem;
+  font-size: 1.18rem;
+  font-weight: 700;
 }
 
 .messages-chat-role {
-  margin: 0.1rem 0 0;
-  font-size: 0.85rem;
+  margin: 0.15rem 0 0;
+  font-size: 0.94rem;
   color: var(--text-muted);
 }
 
@@ -235,7 +276,8 @@
 .messages-empty-thread {
   margin: auto;
   text-align: center;
-  max-width: 42ch;
+  max-width: 46ch;
+  font-size: 1.05rem;
 }
 
 .message-bubble-row {
@@ -277,8 +319,8 @@
   align-items: baseline;
   justify-content: space-between;
   gap: var(--space-3);
-  font-size: 0.75rem;
-  opacity: 0.82;
+  font-size: 0.82rem;
+  opacity: 0.85;
 }
 
 .message-sender {
@@ -289,8 +331,8 @@
   margin: 0;
   white-space: pre-wrap;
   overflow-wrap: anywhere;
-  font-size: 0.94rem;
-  line-height: 1.45;
+  font-size: 1.02rem;
+  line-height: 1.5;
 }
 
 .messages-composer {
@@ -306,9 +348,13 @@
   min-height: 48px;
   max-height: 120px;
   flex: 1;
+  font-size: 1rem;
+  padding: 0.7rem 1rem;
 }
 
 .messages-send-btn {
   min-height: 48px;
+  padding-inline: 1.4rem;
+  font-size: 0.98rem;
   flex-shrink: 0;
 }

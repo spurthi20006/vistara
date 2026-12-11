@@ -48,7 +48,6 @@ export function FloatingContact() {
               &times;
             </button>
           </div>
-          <p className="floating-contact-hours">{UNIVERSITY_CONTACT.supportHours}</p>
           <div className="floating-contact-links">
             <a href={UNIVERSITY_CONTACT.phoneHref} className="floating-contact-link">
               <span aria-hidden="true">&#128222;</span>
@@ -67,7 +66,8 @@ export function FloatingContact() {
         onClick={() => setIsOpen((prev) => !prev)}
         aria-expanded={isOpen}
         aria-controls="floating-contact-panel"
-        aria-label={isOpen ? 'Close campus contact panel' : 'Open campus contact panel'}
+        aria-label={isOpen ? 'Close campus contact panel' : 'Campus Help & Contact'}
+        title="Campus Help & Contact"
       >
         <svg width="20" height="20" viewBox="0 0 24 24" fill="none" aria-hidden="true">
           <path
@@ -78,7 +78,6 @@ export function FloatingContact() {
             strokeLinejoin="round"
           />
         </svg>
-        <span className="floating-contact-label">Contact</span>
       </button>
     </div>
   );

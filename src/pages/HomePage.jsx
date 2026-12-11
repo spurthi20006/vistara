@@ -1,9 +1,9 @@
-import { useState, useMemo } from 'react';
-import { Link } from 'react-router-dom';
+import { useState, useMemo, useEffect } from 'react';
+import { Link, useSearchParams } from 'react-router-dom';
 import { PageMeta } from '../components/PageMeta';
 import { CopyButton } from '../components/CopyButton';
 import { AlumniPostInteractions } from '../components/AlumniPostInteractions';
-import { AlumniPostTagPicker } from '../components/AlumniPostTagPicker';
+import { AlumniPostTagPicker, PostHashtags } from '../components/AlumniPostTagPicker';
 import { ProjectLikeButton } from '../components/ProjectLikeButton';
 import { ProjectAlumniSupport } from '../components/ProjectAlumniSupport';
 import { useAppData } from '../context/AppDataContext';
@@ -28,6 +28,7 @@ export function HomePage() {
   } = useAppData();
   const { showToast } = useToast();
 
+  const [searchParams, setSearchParams] = useSearchParams();
   const [activeTab, setActiveTab] = useState('all');
   const [selectedPostTag, setSelectedPostTag] = useState('All');
   const [searchQuery, setSearchQuery] = useState('');
@@ -38,6 +39,17 @@ export function HomePage() {
 
   // Alumni Post Modal State
   const [isPostModalOpen, setIsPostModalOpen] = useState(false);
+
+  useEffect(() => {
+    if (searchParams.get('compose') === '1') {
+      if (isAlumni) {
+        setIsPostModalOpen(true);
+      }
+      const nextParams = new URLSearchParams(searchParams);
+      nextParams.delete('compose');
+      setSearchParams(nextParams, { replace: true });
+    }
+  }, [searchParams, isAlumni, setSearchParams]);
   const [postForm, setPostForm] = useState({
     title: '',
     category: 'Mentorship',
@@ -138,10 +150,12 @@ export function HomePage() {
     const alumniItems = (alumniPosts || []).map((apost) => {
       const explicitTags = Array.isArray(apost.tags) ? apost.tags : [];
       const cat = apost.category || 'Mentorship';
+      const authorRecord = (alumni || []).find((a) => a.id === apost.authorId);
       return {
         id: `feed-alumni-${apost.id}`,
         originalId: apost.id,
         authorId: apost.authorId,
+        authorAvatar: apost.authorAvatar || authorRecord?.avatar || '',
         feedType: 'alumni',
         badgeLabel: 'Alumni Post',
         author: apost.author,
@@ -151,7 +165,7 @@ export function HomePage() {
         date: apost.createdAt || '2026-11-28',
         primaryTag: cat,
         postTags: explicitTags,
-        tags: Array.from(new Set([...explicitTags, cat, 'Alumni'])),
+        tags: cat.toLowerCase() === 'alumni' ? [] : ['Alumni'],
         linkUrl: apost.linkUrl,
         schedule: apost.schedule,
         photoUrl: apost.photoUrl,
@@ -246,7 +260,8 @@ export function HomePage() {
         item.summary.toLowerCase().includes(q) ||
         item.author.toLowerCase().includes(q) ||
         item.primaryTag.toLowerCase().includes(q) ||
-        item.tags.some((t) => t.toLowerCase().includes(q))
+        item.tags.some((t) => t.toLowerCase().includes(q)) ||
+        (item.postTags || []).some((t) => t.toLowerCase().includes(q))
     );
   }, [allFeedItems, effectiveTab, selectedPostTag, searchQuery]);
 
@@ -275,7 +290,7 @@ export function HomePage() {
 
     addAlumniPost({
       title: postForm.title,
-      category: postForm.category,
+      category: postForm.tags[0] || 'Alumni Post',
       tags: postForm.tags,
       content: postForm.content,
       linkUrl: postForm.linkUrl,
@@ -312,7 +327,7 @@ export function HomePage() {
         description="Vistara unites students, alumni mentors, campus communities, student projects, and hackathons in one accessible portal."
       />
 
-      {/* Hero Section with Total Counts */}
+      {/* Hero Section */}
       <section className="hero-section">
         <div className="container hero-grid">
           <div className="hero-content">
@@ -329,10 +344,12 @@ export function HomePage() {
 
           <figure className="hero-figure">
             <img
-              src="/images/hero-campus.webp"
-              alt="Geometric illustration of university campus buildings connected by glowing network nodes"
-              width="960"
-              height="600"
+              src="/images/biet-campus.jpg"
+              alt="Bapuji Institute of Engineering and Technology (BIET) main campus building"
+              width="1024"
+              height="576"
+              loading="eager"
+              decoding="sync"
               className="hero-image"
             />
           </figure>
@@ -355,20 +372,6 @@ export function HomePage() {
                 discussions.
               </p>
             </div>
-
-            {/* Alumni "+ Post" Action (Students only view posts) */}
-            {currentUser?.role === 'alumni' && (
-              <div className="feed-actions-group">
-                <button
-                  type="button"
-                  className="btn btn-primary btn-sm btn-alumni-post"
-                  onClick={() => setIsPostModalOpen(true)}
-                  aria-label="Create alumni broadcast post"
-                >
-                  + Post
-                </button>
-              </div>
-            )}
           </div>
 
           {/* Feed Filter Bar: Tabs & Search */}
@@ -505,13 +508,24 @@ export function HomePage() {
                   {/* Card Top / Author Row */}
                   <div className="feed-card-header">
                     <div className="feed-author-meta">
-                      <div className={`feed-avatar-pill feed-avatar-${item.feedType}`} aria-hidden="true">
-                        {item.feedType === 'project' && '🚀'}
-                        {item.feedType === 'community' && '📢'}
-                        {item.feedType === 'post' && '💬'}
-                        {item.feedType === 'alumni' && '🎓'}
-                      </div>
-                      <div>
+                      {item.authorAvatar ? (
+                        <img
+                          src={item.authorAvatar}
+                          alt={`${item.author} portrait`}
+                          width="40"
+                          height="40"
+                          loading="lazy"
+                          className="feed-author-avatar"
+                        />
+                      ) : (
+                        <div className={`feed-avatar-pill feed-avatar-${item.feedType}`} aria-hidden="true">
+                          {item.feedType === 'project' && '🚀'}
+                          {item.feedType === 'community' && '📢'}
+                          {item.feedType === 'post' && '💬'}
+                          {item.feedType === 'alumni' && '🎓'}
+                        </div>
+                      )}
+                      <div className="feed-author-text">
                         <div className="feed-author-name">{item.author}</div>
                         <div className="feed-author-role">{item.authorRole}</div>
                       </div>
@@ -532,6 +546,7 @@ export function HomePage() {
                       <Link to={item.targetUrl}>{item.title}</Link>
                     </h3>
                     <p className="feed-item-summary">{item.summary}</p>
+                    {item.feedType === 'alumni' && <PostHashtags tags={item.postTags} />}
 
                     {/* Project Specific Preview Thumbnail */}
                     {item.feedType === 'project' && item.thumbnail && (
@@ -781,38 +796,18 @@ export function HomePage() {
                 />
               </div>
 
-              <div className="modal-form-row">
-                <div className="form-group">
-                  <label htmlFor="alumni-post-cat" className="form-label">
-                    Category
-                  </label>
-                  <select
-                    id="alumni-post-cat"
-                    className="form-select"
-                    value={postForm.category}
-                    onChange={(e) => setPostForm({ ...postForm, category: e.target.value })}
-                  >
-                    <option value="Mentorship">Mentorship</option>
-                    <option value="Internship">Internship</option>
-                    <option value="Hiring & Referrals">Hiring &amp; Referrals</option>
-                    <option value="Industry Insights">Industry Insights</option>
-                    <option value="Research & Careers">Research &amp; Careers</option>
-                    <option value="General Advice">General Advice</option>
-                  </select>
-                </div>
-                <div className="form-group">
-                  <label htmlFor="alumni-post-time" className="form-label">
-                    Session / Date (Optional)
-                  </label>
-                  <input
-                    id="alumni-post-time"
-                    type="text"
-                    className="form-input"
-                    placeholder="e.g. Saturday · 6:00 PM"
-                    value={postForm.schedule}
-                    onChange={(e) => setPostForm({ ...postForm, schedule: e.target.value })}
-                  />
-                </div>
+              <div className="form-group">
+                <label htmlFor="alumni-post-time" className="form-label">
+                  Session / Date (Optional)
+                </label>
+                <input
+                  id="alumni-post-time"
+                  type="text"
+                  className="form-input"
+                  placeholder="e.g. Saturday · 6:00 PM"
+                  value={postForm.schedule}
+                  onChange={(e) => setPostForm({ ...postForm, schedule: e.target.value })}
+                />
               </div>
 
               <AlumniPostTagPicker

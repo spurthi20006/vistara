@@ -654,3 +654,17 @@ textarea:focus-visible,
     transition-duration: 0.01ms !important;
   }
 }
+
+.post-hashtags-line {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+  margin: 0.35rem 0 0;
+}
+
+.post-hashtag-item {
+  color: var(--color-primary);
+  font-size: 0.88rem;
+  font-weight: 600;
+  letter-spacing: 0.01em;
+}
