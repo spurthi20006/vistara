@@ -6,6 +6,7 @@ import { useFocusTrap } from '../hooks/useFocusTrap';
 import { useAppData } from '../context/AppDataContext';
 import { useToast } from '../hooks/useToast';
 import { SiteSearch } from './SiteSearch';
+import { NotificationBell } from './NotificationBell';
 import './Navbar.css';
 
 const PUBLIC_NAV_ITEMS = [
@@ -81,7 +82,11 @@ export function Navbar() {
 
   const mobileNavItems = useMemo(() => {
     if (!currentUser) return roleNavItems;
-    return [...roleNavItems, { to: '/profile', label: 'My Profile' }];
+    return [
+      ...roleNavItems,
+      { to: '/notifications', label: 'Notifications' },
+      { to: '/profile', label: 'My Profile' },
+    ];
   }, [roleNavItems, currentUser]);
 
   const roleShortLabel = currentUser?.roleLabel?.split(' ')[0] || 'Member';
@@ -179,6 +184,8 @@ export function Navbar() {
             )}
             <span className="theme-toggle-text">{theme === 'dark' ? 'Light' : 'Dark'}</span>
           </button>
+
+          {currentUser && !isAuthPage && <NotificationBell variant="navbar" />}
 
           {currentUser ? (
             <div className="navbar-user-menu" ref={userMenuRef}>

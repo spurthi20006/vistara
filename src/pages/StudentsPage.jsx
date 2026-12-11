@@ -297,17 +297,7 @@ export function StudentsPage() {
                     </div>
                   </div>
                   <p className="card-muted">{student.bio}</p>
-                  <div className="tag-list skill-pills-display">
-                    {student.skills.map((skill) => (
-                      <span key={skill} className="skill-dark-pill">
-                        <span className="skill-pill-text">{skill}</span>
-                      </span>
-                    ))}
-                  </div>
                   <div className="card-actions-row">
-                    <Link to={`/students/${student.id}`} className="btn btn-primary btn-sm">
-                      Open Student Profile
-                    </Link>
                     {student.id !== currentUser?.id && (
                       <Link to={`/messages?to=${student.id}`} className="btn btn-outline btn-sm">
                         Message

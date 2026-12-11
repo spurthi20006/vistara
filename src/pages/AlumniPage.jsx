@@ -284,22 +284,12 @@ export function AlumniPage() {
                         {person.role} · {person.company}
                       </p>
                       <p className="profile-batch">
-                        Class of {person.graduationYear} · {person.location}
+                        {person.department} · Class of {person.graduationYear}
                       </p>
                     </div>
                   </div>
                   <p className="card-muted">{person.bio}</p>
-                  <div className="tag-list skill-pills-display">
-                    {person.skills.map((skill) => (
-                      <span key={skill} className="skill-dark-pill">
-                        <span className="skill-pill-text">{skill}</span>
-                      </span>
-                    ))}
-                  </div>
                   <div className="card-actions-row">
-                    <Link to={`/alumni/${person.id}`} className="btn btn-outline btn-sm">
-                      View Profile
-                    </Link>
                     {person.id !== currentUser?.id && (
                       <Link to={`/messages?to=${person.id}`} className="btn btn-outline btn-sm">
                         Message

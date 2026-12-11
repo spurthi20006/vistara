@@ -107,8 +107,8 @@
 
 .navbar-desktop-search {
   display: none;
-  flex: 0 1 260px;
-  min-width: 150px;
+  flex: 0 1 220px;
+  min-width: 135px;
 }
 
 .navbar-mobile-search {

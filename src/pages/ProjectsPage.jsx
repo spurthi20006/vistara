@@ -5,12 +5,14 @@ import { SkeletonCard } from '../components/Skeleton';
 import { CopyButton } from '../components/CopyButton';
 import { ConfirmModal } from '../components/ConfirmModal';
 import { ProjectLikeButton } from '../components/ProjectLikeButton';
+import { ProjectVideoPlayer } from '../components/ProjectVideoPlayer';
 import {
   ProjectAlumniSupport,
   ALUMNI_PROJECT_ROLES,
 } from '../components/ProjectAlumniSupport';
 import { useAppData } from '../context/AppDataContext';
 import { useToast } from '../hooks/useToast';
+import { normalizeHttpUrl } from '../utils/professionalLinks';
 import './ProjectsPage.css';
 
 const EMPTY_PROJECT_FORM = {
@@ -22,6 +24,7 @@ const EMPTY_PROJECT_FORM = {
   githubUrl: '',
   deploymentUrl: '',
   thumbnail: '',
+  videoUrl: '',
   alumniSupport: [],
 };
 
@@ -42,6 +45,7 @@ export function ProjectsPage() {
   const [submitSuccess, setSubmitSuccess] = useState(null);
   const [pendingDelete, setPendingDelete] = useState(null);
   const screenshotInputRef = useRef(null);
+  const videoInputRef = useRef(null);
   const publishPanelRef = useRef(null);
 
   const fieldRefs = {
@@ -52,6 +56,7 @@ export function ProjectsPage() {
     techStack: useRef(null),
     githubUrl: useRef(null),
     deploymentUrl: useRef(null),
+    videoUrl: useRef(null),
   };
 
   useEffect(() => {
@@ -69,6 +74,7 @@ export function ProjectsPage() {
       githubUrl: project.githubUrl || '',
       deploymentUrl: project.deploymentUrl || '',
       thumbnail: project.thumbnail || '',
+      videoUrl: project.videoUrl || '',
       alumniSupport: Array.isArray(project.alumniSupport) ? project.alumniSupport : [],
     });
     setEditingProjectId(project.id);
@@ -126,6 +132,23 @@ export function ProjectsPage() {
     }
     if (!/^https?:\/\/.+/i.test(formData.deploymentUrl.trim())) {
       nextErrors.deploymentUrl = 'Enter a valid deployment URL starting with https:// or http://.';
+    }
+    const rawVideo = String(formData.videoUrl || '').trim();
+    if (rawVideo && !rawVideo.startsWith('data:video/')) {
+      const normalizedVideo = normalizeHttpUrl(rawVideo);
+      try {
+        const parsed = new URL(normalizedVideo);
+        if (
+          (parsed.protocol !== 'http:' && parsed.protocol !== 'https:') ||
+          !parsed.hostname.includes('.')
+        ) {
+          nextErrors.videoUrl =
+            'Enter a valid demo video URL (e.g., https://youtu.be/... or YouTube unlisted link).';
+        }
+      } catch {
+        nextErrors.videoUrl =
+          'Enter a valid demo video URL (e.g., https://youtu.be/... or YouTube unlisted link).';
+      }
     }
     return nextErrors;
   };
@@ -206,9 +229,17 @@ export function ProjectsPage() {
         ]
       : formData.alumniSupport;
 
+    const rawVideo = String(formData.videoUrl || '').trim();
+    const normalizedVideoUrl = rawVideo
+      ? rawVideo.startsWith('data:video/')
+        ? rawVideo
+        : normalizeHttpUrl(rawVideo)
+      : '';
+
     if (editingProjectId) {
       const updated = updateProject(editingProjectId, {
         ...formData,
+        videoUrl: normalizedVideoUrl,
         alumniSupport: finalSupportList,
       });
       setSubmitMode('edit');
@@ -234,6 +265,7 @@ export function ProjectsPage() {
 
     const created = addProject({
       ...formData,
+      videoUrl: normalizedVideoUrl,
       alumniSupport: finalSupportList,
     });
     setSubmitMode('create');
@@ -262,6 +294,30 @@ export function ProjectsPage() {
     }
     const reader = new FileReader();
     reader.onload = () => setFormData((prev) => ({ ...prev, thumbnail: reader.result }));
+    reader.readAsDataURL(file);
+  };
+
+  const handleVideoUpload = (e) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+    if (!file.type.startsWith('video/')) {
+      showToast({
+        type: 'error',
+        title: 'Invalid video file',
+        message: 'Please select a valid video file (MP4, WebM, MOV, etc.).',
+      });
+      return;
+    }
+    if (file.size > 25 * 1024 * 1024) {
+      showToast({
+        type: 'error',
+        title: 'File too large',
+        message: 'Video file must be under 25 MB. For larger videos, paste a YouTube unlisted link.',
+      });
+      return;
+    }
+    const reader = new FileReader();
+    reader.onload = () => setFormData((prev) => ({ ...prev, videoUrl: reader.result }));
     reader.readAsDataURL(file);
   };
 
@@ -673,6 +729,78 @@ export function ProjectsPage() {
                   />
                 </div>
 
+                <div className="form-field">
+                  <label htmlFor="proj-video-url" className="form-label">
+                    Project Demo Video / Link <span className="field-optional">(optional)</span>
+                  </label>
+                  <p
+                    className="field-hint"
+                    style={{ fontSize: '0.82rem', color: 'var(--color-text-muted)', marginBottom: '0.5rem' }}
+                  >
+                    Upload a video file or paste a video link such as a YouTube unlisted URL.
+                  </p>
+                  <div className="project-video-controls">
+                    <div className="skill-input-row">
+                      <input
+                        ref={fieldRefs.videoUrl}
+                        id="proj-video-url"
+                        type="text"
+                        inputMode="url"
+                        className={`form-input ${errors.videoUrl ? 'input-invalid' : ''}`}
+                        placeholder="https://www.youtube.com/watch?v=... or https://youtu.be/... (e.g. YouTube unlisted link)"
+                        value={
+                          formData.videoUrl && !formData.videoUrl.startsWith('data:video/')
+                            ? formData.videoUrl
+                            : ''
+                        }
+                        onChange={(e) =>
+                          setFormData((prev) => ({ ...prev, videoUrl: e.target.value }))
+                        }
+                        aria-invalid={Boolean(errors.videoUrl)}
+                        aria-describedby={errors.videoUrl ? 'proj-video-err' : undefined}
+                      />
+                      <button
+                        type="button"
+                        className="btn btn-outline btn-sm"
+                        onClick={() => videoInputRef.current?.click()}
+                      >
+                        🎥 Upload Video
+                      </button>
+                    </div>
+                    {errors.videoUrl && (
+                      <span id="proj-video-err" className="field-error">
+                        {errors.videoUrl}
+                      </span>
+                    )}
+                    <input
+                      ref={videoInputRef}
+                      type="file"
+                      accept="video/*"
+                      style={{ display: 'none' }}
+                      onChange={handleVideoUpload}
+                    />
+                    {formData.videoUrl && !errors.videoUrl && (
+                      <div className="screenshot-preview-wrap">
+                        <ProjectVideoPlayer
+                          videoUrl={formData.videoUrl}
+                          title={formData.title || 'Project video preview'}
+                          compact
+                        />
+                        <button
+                          type="button"
+                          className="btn btn-outline btn-sm"
+                          onClick={() => {
+                            setFormData((prev) => ({ ...prev, videoUrl: '' }));
+                            if (videoInputRef.current) videoInputRef.current.value = '';
+                          }}
+                        >
+                          ✕ Remove Video
+                        </button>
+                      </div>
+                    )}
+                  </div>
+                </div>
+
                 <div className="card-actions-row">
                   <button type="submit" className="btn btn-primary">
                     {editingProjectId ? 'Save Changes' : 'Publish Project'}
@@ -723,6 +851,13 @@ export function ProjectsPage() {
                     height="400"
                     loading="lazy"
                     className="project-card-thumb"
+                  />
+                )}
+                {project.videoUrl && (
+                  <ProjectVideoPlayer
+                    videoUrl={project.videoUrl}
+                    title={`${project.title} demo video`}
+                    compact
                   />
                 )}
                 <div className="project-domain-row">

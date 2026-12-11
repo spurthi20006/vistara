@@ -1,5 +1,9 @@
-import { createContext, useContext, useState, useCallback, useMemo, useRef } from 'react';
+import { createContext, useContext, useState, useCallback, useMemo, useRef, useEffect } from 'react';
 import { useLocalStorage } from '../hooks/useLocalStorage';
+import {
+  createNotificationRecord,
+  buildInitialNotificationsForUser,
+} from '../utils/notifications';
 import {
   normalizeHttpUrl,
   validateLinkedInUrl,
@@ -241,17 +245,113 @@ export function AppDataProvider({ children }) {
     'vistara-messages-by-thread',
     INITIAL_MESSAGES_BY_THREAD
   );
+  const [notificationsByUser, setNotificationsByUser] = useLocalStorage(
+    'vistara-notifications-by-user-v1',
+    {}
+  );
 
   const communitiesRef = useRef(communities);
   communitiesRef.current = communities;
+  const communityUpdatesRef = useRef(communityUpdates);
+  communityUpdatesRef.current = communityUpdates;
   const hackathonsRef = useRef(hackathons);
   hackathonsRef.current = hackathons;
   const studentsRef = useRef(students);
   studentsRef.current = students;
   const alumniRef = useRef(alumni);
   alumniRef.current = alumni;
+  const projectsRef = useRef(projects);
+  projectsRef.current = projects;
+  const alumniPostsRef = useRef(alumniPosts);
+  alumniPostsRef.current = alumniPosts;
+  const questionsRef = useRef(questions);
+  questionsRef.current = questions;
+  const peersByUserRef = useRef(peersByUser);
+  peersByUserRef.current = peersByUser;
+  const messagesByThreadRef = useRef(messagesByThread);
+  messagesByThreadRef.current = messagesByThread;
   const currentUserRef = useRef(currentUser);
   currentUserRef.current = currentUser;
+
+  const findMemberProfile = useCallback((memberId, memberName = '') => {
+    const all = [...(alumniRef.current || []), ...(studentsRef.current || [])];
+    return all.find(
+      (m) =>
+        (memberId && m.id === memberId) ||
+        (memberName && m.name && m.name.toLowerCase() === memberName.toLowerCase())
+    );
+  }, []);
+
+  const ensureUserNotificationList = useCallback((map, userId) => {
+    if (!userId) return [];
+    if (Array.isArray(map?.[userId])) return map[userId];
+    const member = findMemberProfile(userId);
+    if (!member) return [];
+    const roleHint = member.graduationYear !== undefined || member.company !== undefined ? 'alumni' : 'student';
+    return buildInitialNotificationsForUser(
+      { ...member, role: member.role === 'student' || member.role === 'alumni' ? member.role : roleHint },
+      {
+        alumni: alumniRef.current || [],
+        students: studentsRef.current || [],
+        alumniPosts: alumniPostsRef.current || [],
+        projects: projectsRef.current || [],
+        hackathons: hackathonsRef.current || [],
+        communityUpdates: communityUpdatesRef.current || [],
+        peersByUser: peersByUserRef.current || {},
+        messagesByThread: messagesByThreadRef.current || {},
+      }
+    );
+  }, [findMemberProfile]);
+
+  useEffect(() => {
+    if (!currentUser?.id) return;
+    setNotificationsByUser((prev) => {
+      const safePrev = prev && typeof prev === 'object' ? prev : {};
+      if (Array.isArray(safePrev[currentUser.id])) return prev;
+      return {
+        ...safePrev,
+        [currentUser.id]: buildInitialNotificationsForUser(currentUser, {
+          alumni: alumniRef.current || [],
+          students: studentsRef.current || [],
+          alumniPosts: alumniPostsRef.current || [],
+          projects: projectsRef.current || [],
+          hackathons: hackathonsRef.current || [],
+          communityUpdates: communityUpdatesRef.current || [],
+          peersByUser: peersByUserRef.current || {},
+          messagesByThread: messagesByThreadRef.current || {},
+        }),
+      };
+    });
+  }, [currentUser, setNotificationsByUser]);
+
+  const appendNotifications = useCallback(
+    (recipientIds, payload) => {
+      const ids = Array.from(
+        new Set((Array.isArray(recipientIds) ? recipientIds : [recipientIds]).filter(Boolean))
+      ).filter((id) => id !== 'guest' && id !== currentUserRef.current?.id);
+      if (ids.length === 0) return;
+
+      const actor = currentUserRef.current;
+      const record = createNotificationRecord({
+        actorId: actor?.id || '',
+        actorName: actor?.name || payload.actorName || 'Vistara Member',
+        actorRole: actor?.roleLabel || payload.actorRole || '',
+        actorAvatar: actor?.avatar || payload.actorAvatar || '',
+        ...payload,
+        read: false,
+      });
+
+      setNotificationsByUser((prev) => {
+        const safePrev = prev && typeof prev === 'object' ? { ...prev } : {};
+        ids.forEach((uid) => {
+          const existing = ensureUserNotificationList(safePrev, uid);
+          safePrev[uid] = [record, ...existing];
+        });
+        return safePrev;
+      });
+    },
+    [ensureUserNotificationList, setNotificationsByUser]
+  );
 
   const loginAsRole = useCallback(
     (roleKey, customEmail) => {
@@ -678,9 +778,16 @@ export function AppDataProvider({ children }) {
         commentsCount: 0,
       };
       setCommunityUpdates((prev) => [newUpdate, ...prev]);
+      const studentTargets = (studentsRef.current || []).map((s) => s.id);
+      appendNotifications(studentTargets, {
+        type: 'announcement',
+        title: `${newUpdate.communityName}: ${newUpdate.title}`,
+        description: newUpdate.content,
+        targetUrl: `/communities/${newUpdate.communityId}`,
+      });
       return newUpdate;
     },
-    [currentUser]
+    [currentUser, appendNotifications]
   );
 
   const likeCommunityUpdate = useCallback((updateId) => {
@@ -779,9 +886,20 @@ export function AppDataProvider({ children }) {
         comments: [],
       };
       setAlumniPosts((prev) => [newPost, ...prev]);
+      const tagsLower = (newPost.tags || []).map((t) => t.toLowerCase());
+      const isOpportunity =
+        tagsLower.some((t) => t.includes('intern') || t.includes('job') || t.includes('referral')) ||
+        (newPost.category || '').toLowerCase().includes('hiring');
+      const studentTargets = (studentsRef.current || []).map((s) => s.id);
+      appendNotifications(studentTargets, {
+        type: isOpportunity ? 'opportunity' : 'announcement',
+        title: isOpportunity ? `New Opportunity: ${newPost.title}` : `Announcement: ${newPost.title}`,
+        description: `${newPost.author} shared: ${newPost.content}`,
+        targetUrl: '/',
+      });
       return newPost;
     },
-    [currentUser, setAlumniPosts]
+    [currentUser, setAlumniPosts, appendNotifications]
   );
 
   const toggleItemLike = (item, actorId) => {
@@ -802,17 +920,30 @@ export function AppDataProvider({ children }) {
   const likeAlumniPost = useCallback(
     (postId) => {
       const actorId = currentUser?.id || 'guest';
+      const targetPost = (alumniPostsRef.current || []).find((p) => p.id === postId);
+      const wasLiked = Boolean(
+        targetPost && Array.isArray(targetPost.likedBy) && targetPost.likedBy.includes(actorId)
+      );
       setAlumniPosts((prev) =>
         prev.map((post) => (post.id === postId ? toggleItemLike(post, actorId) : post))
       );
+      if (!wasLiked && targetPost?.authorId && targetPost.authorId !== actorId) {
+        appendNotifications(targetPost.authorId, {
+          type: 'engagement',
+          title: 'New like on your post',
+          description: `${currentUser?.name || 'A campus member'} liked "${targetPost.title}".`,
+          targetUrl: '/',
+        });
+      }
     },
-    [currentUser?.id, setAlumniPosts]
+    [currentUser?.id, currentUser?.name, setAlumniPosts, appendNotifications]
   );
 
   const addAlumniPostComment = useCallback(
     (postId, commentText) => {
       const trimmed = String(commentText || '').trim();
       if (!postId || !trimmed) return null;
+      const targetPost = (alumniPostsRef.current || []).find((p) => p.id === postId);
       const newComment = {
         id: `acmt-${Date.now()}`,
         authorId: currentUser?.id || 'guest',
@@ -834,9 +965,17 @@ export function AppDataProvider({ children }) {
           };
         })
       );
+      if (targetPost?.authorId && targetPost.authorId !== currentUser?.id) {
+        appendNotifications(targetPost.authorId, {
+          type: 'engagement',
+          title: `New comment on "${targetPost.title}"`,
+          description: `${newComment.author}: ${trimmed}`,
+          targetUrl: '/',
+        });
+      }
       return newComment;
     },
-    [currentUser, setAlumniPosts]
+    [currentUser, setAlumniPosts, appendNotifications]
   );
 
   const deleteAlumniPostComment = useCallback(
@@ -874,6 +1013,7 @@ export function AppDataProvider({ children }) {
         title: projectInput.title.trim(),
         domain: projectInput.domain.trim(),
         thumbnail: projectInput.thumbnail || null,
+        videoUrl: projectInput.videoUrl ? String(projectInput.videoUrl).trim() : '',
         summary: projectInput.summary.trim(),
         description: projectInput.description.trim(),
         techStack: projectInput.techStack
@@ -892,25 +1032,49 @@ export function AppDataProvider({ children }) {
         updatedAt: new Date().toISOString().slice(0, 10),
       };
       setProjects((prev) => [newProject, ...prev]);
+      const creditedAlumniIds = (newProject.alumniSupport || [])
+        .map((s) => s.id)
+        .filter(Boolean);
+      if (creditedAlumniIds.length > 0) {
+        appendNotifications(creditedAlumniIds, {
+          type: 'project_interaction',
+          title: `Credited on "${newProject.title}"`,
+          description: `${currentUser?.name || 'A student'} published "${newProject.title}" with your alumni support attribution.`,
+          targetUrl: `/projects/${newProject.id}`,
+        });
+      }
       return newProject;
     },
-    [currentUser]
+    [currentUser, appendNotifications]
   );
 
   const likeProject = useCallback(
     (projectId) => {
       const actorId = currentUser?.id || 'guest';
+      const targetProj = (projectsRef.current || []).find((p) => p.id === projectId);
+      const wasLiked = Boolean(
+        targetProj && Array.isArray(targetProj.likedBy) && targetProj.likedBy.includes(actorId)
+      );
       setProjects((prev) =>
         prev.map((project) => (project.id === projectId ? toggleItemLike(project, actorId) : project))
       );
+      if (!wasLiked && targetProj?.ownerId && targetProj.ownerId !== actorId) {
+        appendNotifications(targetProj.ownerId, {
+          type: 'engagement',
+          title: `New like on "${targetProj.title}"`,
+          description: `${currentUser?.name || 'A campus member'} liked your project.`,
+          targetUrl: `/projects/${targetProj.id}`,
+        });
+      }
     },
-    [currentUser?.id, setProjects]
+    [currentUser?.id, currentUser?.name, setProjects, appendNotifications]
   );
 
   const joinProjectAsAlumni = useCallback(
     (projectId, roleType = 'Mentored by') => {
       const activeUser = currentUserRef.current;
       if (!activeUser || activeUser.role !== 'alumni' || !projectId) return null;
+      const targetProj = (projectsRef.current || []).find((p) => p.id === projectId);
       const allowedRoles = ['Mentored by', 'Guided by', 'Funded by'];
       const safeRole = allowedRoles.includes(roleType) ? roleType : 'Mentored by';
       const entry = {
@@ -932,9 +1096,17 @@ export function AppDataProvider({ children }) {
           };
         })
       );
+      if (targetProj?.ownerId && targetProj.ownerId !== activeUser.id) {
+        appendNotifications(targetProj.ownerId, {
+          type: 'project_interaction',
+          title: `${safeRole} ${activeUser.name}`,
+          description: `${activeUser.name} joined your project "${targetProj.title}" (${safeRole}).`,
+          targetUrl: `/projects/${targetProj.id}`,
+        });
+      }
       return entry;
     },
-    [setProjects]
+    [setProjects, appendNotifications]
   );
 
   const leaveProjectAsAlumni = useCallback(
@@ -976,6 +1148,7 @@ export function AppDataProvider({ children }) {
             title: String(projectInput.title || '').trim(),
             domain: String(projectInput.domain || '').trim(),
             thumbnail: projectInput.thumbnail || null,
+            videoUrl: projectInput.videoUrl ? String(projectInput.videoUrl).trim() : '',
             summary: String(projectInput.summary || '').trim(),
             description: String(projectInput.description || '').trim(),
             techStack: techList,
@@ -1026,9 +1199,16 @@ export function AppDataProvider({ children }) {
         answers: [],
       };
       setQuestions((prev) => [newQuestion, ...prev]);
+      const alumniIds = (alumniRef.current || []).map((a) => a.id);
+      appendNotifications(alumniIds, {
+        type: 'engagement',
+        title: `New Q&A Question (${newQuestion.tag})`,
+        description: `${newQuestion.author} asked: ${newQuestion.title}`,
+        targetUrl: '/questions',
+      });
       return newQuestion;
     },
-    [currentUser]
+    [currentUser, appendNotifications]
   );
 
   const upvoteQuestion = useCallback((questionId) => {
@@ -1039,6 +1219,7 @@ export function AppDataProvider({ children }) {
 
   const addAnswer = useCallback(
     (questionId, answerText) => {
+      const targetQuestion = (questionsRef.current || []).find((q) => q.id === questionId);
       const newAnswer = {
         id: `ans-${Date.now()}`,
         author: currentUser ? currentUser.name : 'Campus Member',
@@ -1051,9 +1232,20 @@ export function AppDataProvider({ children }) {
           q.id === questionId ? { ...q, answers: [...q.answers, newAnswer] } : q
         )
       );
+      if (targetQuestion?.author) {
+        const questionAuthor = findMemberProfile('', targetQuestion.author);
+        if (questionAuthor?.id && questionAuthor.id !== currentUser?.id) {
+          appendNotifications(questionAuthor.id, {
+            type: 'engagement',
+            title: `New answer on your question`,
+            description: `${newAnswer.author} answered "${targetQuestion.title}"`,
+            targetUrl: '/questions',
+          });
+        }
+      }
       return newAnswer;
     },
-    [currentUser]
+    [currentUser, findMemberProfile, appendNotifications]
   );
 
   const submitHackathonApplication = useCallback((appInput) => {
@@ -1083,8 +1275,15 @@ export function AppDataProvider({ children }) {
       submittedAt: new Date().toISOString().slice(0, 10),
     };
     setApplications((prev) => [newApp, ...prev]);
+    const studentTargets = (studentsRef.current || []).map((s) => s.id);
+    appendNotifications(studentTargets, {
+      type: 'hackathon_event',
+      title: `Hackathon Team Search: ${newApp.hackathonTitle}`,
+      description: `${newApp.leadName} (${newApp.teamName}) is looking for teammates in ${newApp.domain || 'Hackathon'}.`,
+      targetUrl: '/hackathons',
+    });
     return newApp;
-  }, [currentUser]);
+  }, [currentUser, appendNotifications]);
 
   const updateApplicationStatus = useCallback((applicationId, nextStatus) => {
     setApplications((prev) =>
@@ -1131,9 +1330,20 @@ export function AppDataProvider({ children }) {
         sent = true;
         return safePrev;
       });
+      if (sent) {
+        appendNotifications(targetId, {
+          type: 'connection_request',
+          title: 'New connection request',
+          description: `${currentUser.name} sent you a connection request.`,
+          targetUrl:
+            currentUser.role === 'alumni'
+              ? `/alumni/${currentUser.id}`
+              : `/students/${currentUser.id}`,
+        });
+      }
       return sent;
     },
-    [currentUser, setPeersByUser]
+    [currentUser, setPeersByUser, appendNotifications]
   );
 
   const acceptConnectionRequest = useCallback(
@@ -1151,8 +1361,17 @@ export function AppDataProvider({ children }) {
         safePrev[targetId] = targetPeers;
         return safePrev;
       });
+      appendNotifications(targetId, {
+        type: 'connection_accepted',
+        title: 'Connection request accepted',
+        description: `${currentUser.name} accepted your connection request.`,
+        targetUrl:
+          currentUser.role === 'alumni'
+            ? `/alumni/${currentUser.id}`
+            : `/students/${currentUser.id}`,
+      });
     },
-    [currentUser, setPeersByUser]
+    [currentUser, setPeersByUser, appendNotifications]
   );
 
   const removePeer = useCallback(
@@ -1202,9 +1421,17 @@ export function AppDataProvider({ children }) {
         };
       });
 
+      appendNotifications(targetId, {
+        type: 'message',
+        title: `New message from ${currentUser.name}`,
+        description: trimmed,
+        timestamp,
+        targetUrl: `/messages?to=${currentUser.id}`,
+      });
+
       return newMessage;
     },
-    [currentUser, setMessagesByThread]
+    [currentUser, setMessagesByThread, appendNotifications]
   );
 
   const deleteMessage = useCallback(
@@ -1237,6 +1464,90 @@ export function AppDataProvider({ children }) {
       });
     },
     [currentUser, setMessagesByThread]
+  );
+
+  const notifications = useMemo(() => {
+    if (!currentUser?.id || !notificationsByUser || typeof notificationsByUser !== 'object') {
+      return [];
+    }
+    const rawList = Array.isArray(notificationsByUser[currentUser.id])
+      ? notificationsByUser[currentUser.id]
+      : [];
+    if (currentUser.role === 'alumni') {
+      return rawList.filter(
+        (item) =>
+          item.type !== 'hackathon_event' &&
+          !String(item.targetUrl || '').startsWith('/hackathons') &&
+          !String(item.targetUrl || '').startsWith('/communities')
+      );
+    }
+    return rawList;
+  }, [currentUser, notificationsByUser]);
+
+  const unreadNotificationsCount = useMemo(
+    () => notifications.filter((item) => !item.read).length,
+    [notifications]
+  );
+
+  const markNotificationAsRead = useCallback(
+    (notificationId) => {
+      if (!currentUser?.id || !notificationId) return;
+      setNotificationsByUser((prev) => {
+        const safePrev = prev && typeof prev === 'object' ? prev : {};
+        const existing = Array.isArray(safePrev[currentUser.id]) ? safePrev[currentUser.id] : [];
+        return {
+          ...safePrev,
+          [currentUser.id]: existing.map((item) =>
+            item.id === notificationId ? { ...item, read: true } : item
+          ),
+        };
+      });
+    },
+    [currentUser?.id, setNotificationsByUser]
+  );
+
+  const toggleNotificationRead = useCallback(
+    (notificationId) => {
+      if (!currentUser?.id || !notificationId) return;
+      setNotificationsByUser((prev) => {
+        const safePrev = prev && typeof prev === 'object' ? prev : {};
+        const existing = Array.isArray(safePrev[currentUser.id]) ? safePrev[currentUser.id] : [];
+        return {
+          ...safePrev,
+          [currentUser.id]: existing.map((item) =>
+            item.id === notificationId ? { ...item, read: !item.read } : item
+          ),
+        };
+      });
+    },
+    [currentUser?.id, setNotificationsByUser]
+  );
+
+  const markAllNotificationsAsRead = useCallback(() => {
+    if (!currentUser?.id) return;
+    setNotificationsByUser((prev) => {
+      const safePrev = prev && typeof prev === 'object' ? prev : {};
+      const existing = Array.isArray(safePrev[currentUser.id]) ? safePrev[currentUser.id] : [];
+      return {
+        ...safePrev,
+        [currentUser.id]: existing.map((item) => ({ ...item, read: true })),
+      };
+    });
+  }, [currentUser?.id, setNotificationsByUser]);
+
+  const deleteNotification = useCallback(
+    (notificationId) => {
+      if (!currentUser?.id || !notificationId) return;
+      setNotificationsByUser((prev) => {
+        const safePrev = prev && typeof prev === 'object' ? prev : {};
+        const existing = Array.isArray(safePrev[currentUser.id]) ? safePrev[currentUser.id] : [];
+        return {
+          ...safePrev,
+          [currentUser.id]: existing.filter((item) => item.id !== notificationId),
+        };
+      });
+    },
+    [currentUser?.id, setNotificationsByUser]
   );
 
   const value = useMemo(
@@ -1294,6 +1605,12 @@ export function AppDataProvider({ children }) {
       sendMessage,
       deleteMessage,
       clearThreadHistory,
+      notifications,
+      unreadNotificationsCount,
+      markNotificationAsRead,
+      toggleNotificationRead,
+      markAllNotificationsAsRead,
+      deleteNotification,
     }),
     [
       currentUser,
@@ -1345,6 +1662,12 @@ export function AppDataProvider({ children }) {
       sendMessage,
       deleteMessage,
       clearThreadHistory,
+      notifications,
+      unreadNotificationsCount,
+      markNotificationAsRead,
+      toggleNotificationRead,
+      markAllNotificationsAsRead,
+      deleteNotification,
     ]
   );
 

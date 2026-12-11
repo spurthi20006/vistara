@@ -18,6 +18,7 @@ import { HackathonsPage } from './pages/HackathonsPage';
 import { HackathonDetailPage } from './pages/HackathonDetailPage';
 import { MyProfilePage } from './pages/MyProfilePage';
 import { MessagesPage } from './pages/MessagesPage';
+import { NotificationsPage } from './pages/NotificationsPage';
 import { LoginPage } from './pages/LoginPage';
 import { RegisterPage } from './pages/RegisterPage';
 import { NotFoundPage } from './pages/NotFoundPage';
@@ -115,6 +116,7 @@ export function App() {
                 <Route path="/hackathons" element={<ProtectedRoute disallowedRoles={['alumni']}><HackathonsPage /></ProtectedRoute>} />
                 <Route path="/hackathons/:id" element={<ProtectedRoute disallowedRoles={['alumni']}><HackathonDetailPage /></ProtectedRoute>} />
                 <Route path="/messages" element={<ProtectedRoute><MessagesPage /></ProtectedRoute>} />
+                <Route path="/notifications" element={<ProtectedRoute><NotificationsPage /></ProtectedRoute>} />
                 <Route path="/profile" element={<ProtectedRoute><MyProfilePage /></ProtectedRoute>} />
                 <Route path="*" element={<NotFoundPage />} />
               </Routes>

@@ -5,8 +5,10 @@ import { Navbar } from './Navbar';
 import { Footer } from './Footer';
 import { BackToTop } from './BackToTop';
 import { FloatingContact } from './FloatingContact';
+import { NotificationBell } from './NotificationBell';
 import { CookieBanner } from './CookieBanner';
 import { ToastContainer } from './ToastContainer';
+import { useAppData } from '../context/AppDataContext';
 
 function resizeTextareaElement(el) {
   if (!el || el.tagName !== 'TEXTAREA' || el.readOnly) return;
@@ -27,6 +29,7 @@ function resizeTextareaElement(el) {
 
 export function Layout({ children }) {
   const location = useLocation();
+  const { currentUser } = useAppData();
   const isMessagesRoute = location.pathname === '/messages';
 
   useEffect(() => {
@@ -75,7 +78,7 @@ export function Layout({ children }) {
       </main>
       {!isMessagesRoute && <Footer />}
       {!isMessagesRoute && <BackToTop />}
-      {!isMessagesRoute && <FloatingContact />}
+      {!isMessagesRoute && (currentUser ? <NotificationBell variant="floating" /> : <FloatingContact />)}
       <CookieBanner />
       <ToastContainer />
     </>

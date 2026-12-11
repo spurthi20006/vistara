@@ -5,6 +5,7 @@ import { CopyButton } from '../components/CopyButton';
 import { AlumniPostInteractions } from '../components/AlumniPostInteractions';
 import { AlumniPostTagPicker, PostHashtags } from '../components/AlumniPostTagPicker';
 import { ProjectLikeButton } from '../components/ProjectLikeButton';
+import { ProjectVideoPlayer } from '../components/ProjectVideoPlayer';
 import { ProjectAlumniSupport } from '../components/ProjectAlumniSupport';
 import { useAppData } from '../context/AppDataContext';
 import { useToast } from '../hooks/useToast';
@@ -118,6 +119,7 @@ export function HomePage() {
       primaryTag: proj.domain,
       tags: proj.techStack || [],
       thumbnail: proj.thumbnail,
+      videoUrl: proj.videoUrl || '',
       githubUrl: proj.githubUrl,
       deploymentUrl: proj.deploymentUrl,
       ownerId: proj.ownerId,
@@ -560,6 +562,15 @@ export function HomePage() {
                           className="feed-project-thumb"
                         />
                       </div>
+                    )}
+
+                    {/* Project Specific Demo Video */}
+                    {item.feedType === 'project' && item.videoUrl && (
+                      <ProjectVideoPlayer
+                        videoUrl={item.videoUrl}
+                        title={`${item.title} demo video`}
+                        compact
+                      />
                     )}
 
                     {/* Community Schedule Banner */}

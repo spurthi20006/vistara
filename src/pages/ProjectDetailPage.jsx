@@ -4,6 +4,7 @@ import { PageMeta } from '../components/PageMeta';
 import { CopyButton } from '../components/CopyButton';
 import { ConfirmModal } from '../components/ConfirmModal';
 import { ProjectLikeButton } from '../components/ProjectLikeButton';
+import { ProjectVideoPlayer } from '../components/ProjectVideoPlayer';
 import { ProjectAlumniSupport } from '../components/ProjectAlumniSupport';
 import { useAppData } from '../context/AppDataContext';
 import { useToast } from '../hooks/useToast';
@@ -106,6 +107,26 @@ export function ProjectDetailPage() {
               height="400"
               className="project-detail-hero-img"
             />
+          )}
+
+          {project.videoUrl && (
+            <section aria-labelledby="proj-video-heading">
+              <h2 id="proj-video-heading" className="section-subheading">
+                Demo Video
+              </h2>
+              <ProjectVideoPlayer
+                videoUrl={project.videoUrl}
+                title={`${project.title} demo video`}
+              />
+              {!project.videoUrl.startsWith('data:video/') && (
+                <div className="link-row" style={{ marginTop: '0.6rem' }}>
+                  <a href={project.videoUrl} target="_blank" rel="noopener noreferrer">
+                    Video Link: {project.videoUrl}
+                  </a>
+                  <CopyButton text={project.videoUrl} label="Copy video URL" />
+                </div>
+              )}
+            </section>
           )}
 
           <section aria-labelledby="proj-domain-heading">

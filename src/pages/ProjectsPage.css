@@ -84,3 +84,31 @@
   font-size: var(--text-sm);
   color: var(--color-text-muted);
 }
+
+.project-video-controls {
+  display: flex;
+  flex-direction: column;
+  gap: 0.65rem;
+}
+
+.project-video-wrap {
+  width: 100%;
+  border-radius: var(--radius-md);
+  overflow: hidden;
+  border: 1px solid var(--border-color);
+  background-color: #000000;
+}
+
+.project-video-element,
+.project-video-iframe {
+  width: 100%;
+  display: block;
+  border: none;
+  aspect-ratio: 16 / 9;
+  max-height: 360px;
+}
+
+.project-video-wrap.is-compact .project-video-element,
+.project-video-wrap.is-compact .project-video-iframe {
+  max-height: 210px;
+}
