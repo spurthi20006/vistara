@@ -1,3 +1,5 @@
+import { createInitialCommunityDashboardState } from '../data/communityDashboardSeed';
+
 export const NOTIFICATION_TYPE_META = {
   connection_request: {
     label: 'Connection Request',
@@ -39,6 +41,31 @@ export const NOTIFICATION_TYPE_META = {
     filterGroup: 'opportunities',
     icon: '💼',
   },
+  community_join_request: {
+    label: 'Join Request',
+    filterGroup: 'connections',
+    icon: '🙋',
+  },
+  community_event: {
+    label: 'Community Event',
+    filterGroup: 'events',
+    icon: '📅',
+  },
+  community_feedback: {
+    label: 'Discussion & Feedback',
+    filterGroup: 'activity',
+    icon: '💬',
+  },
+  community_task: {
+    label: 'Community Task',
+    filterGroup: 'activity',
+    icon: '✅',
+  },
+  community_update: {
+    label: 'Community Update',
+    filterGroup: 'announcements',
+    icon: '📢',
+  },
 };
 
 export function createNotificationRecord({
@@ -51,6 +78,7 @@ export function createNotificationRecord({
   actorName = 'Vistara Campus',
   actorRole = '',
   actorAvatar = '',
+  communityId = '',
   targetUrl = '/',
   read = false,
 }) {
@@ -64,6 +92,7 @@ export function createNotificationRecord({
     actorName,
     actorRole,
     actorAvatar,
+    communityId,
     targetUrl,
     read: Boolean(read),
   };
@@ -89,14 +118,124 @@ export function buildInitialNotificationsForUser(
 ) {
   if (!user?.id) return [];
 
-  const isAlumni = user.role === 'alumni';
-  const items = [];
   const allMembers = [
     ...alumni.map((a) => ({ ...a, memberKind: 'alumni' })),
     ...students.map((s) => ({ ...s, memberKind: 'student' })),
   ];
   const findMember = (id, name) =>
     allMembers.find((m) => (id && m.id === id) || (name && m.name === name));
+
+  if (user.role === 'community') {
+    const communityItems = [];
+    const seed = createInitialCommunityDashboardState(user);
+
+    (seed.joinRequests || []).forEach((req, idx) => {
+      const requester = findMember(req.studentId, req.name);
+      communityItems.push(
+        createNotificationRecord({
+          id: `init-com-${user.id}-jreq-${req.id}`,
+          type: 'community_join_request',
+          title: `Join request: ${req.name}`,
+          description: `${req.name} requested to join ${user.name}. ${req.message || ''}`.trim(),
+          timestamp: req.requestedAt || '2026-12-11',
+          actorId: requester?.id || req.studentId || '',
+          actorName: req.name,
+          actorRole: `${req.year} · ${req.department}`,
+          actorAvatar: requester?.avatar || '',
+          communityId: user.id,
+          targetUrl: '/profile?section=members',
+          read: idx > 0,
+        })
+      );
+    });
+
+    (seed.events || [])
+      .filter((ev) => ev.status === 'Upcoming')
+      .slice(0, 2)
+      .forEach((ev, idx) => {
+        communityItems.push(
+          createNotificationRecord({
+            id: `init-com-${user.id}-evt-${ev.id}`,
+            type: 'community_event',
+            title: `Upcoming Event: ${ev.title}`,
+            description: `${ev.date} at ${ev.time} · ${(ev.registrations || []).length}/${ev.capacity} registered (${ev.venue})`,
+            timestamp: '2026-12-11',
+            actorName: user.name,
+            actorRole: 'Events Management',
+            communityId: user.id,
+            targetUrl: '/profile?section=events',
+            read: idx > 0,
+          })
+        );
+      });
+
+    (seed.discussions || [])
+      .filter((d) => d.status !== 'Resolved')
+      .slice(0, 2)
+      .forEach((disc) => {
+        const author = findMember('', disc.author);
+        communityItems.push(
+          createNotificationRecord({
+            id: `init-com-${user.id}-disc-${disc.id}`,
+            type: 'community_feedback',
+            title: `New ${disc.type}: ${disc.subject}`,
+            description: disc.message,
+            timestamp: disc.createdAt || '2026-12-10',
+            actorId: author?.id || '',
+            actorName: disc.author,
+            actorRole: disc.authorRole,
+            actorAvatar: author?.avatar || '',
+            communityId: user.id,
+            targetUrl: '/profile?section=discussions',
+            read: false,
+          })
+        );
+      });
+
+    (seed.tasks || [])
+      .filter((t) => t.status !== 'Completed')
+      .slice(0, 1)
+      .forEach((task) => {
+        communityItems.push(
+          createNotificationRecord({
+            id: `init-com-${user.id}-task-${task.id}`,
+            type: 'community_task',
+            title: `Task Due Soon: ${task.title}`,
+            description: `Assigned to ${task.assignee} · Deadline ${task.deadline} (${task.status})`,
+            timestamp: '2026-12-10',
+            actorName: task.assignee,
+            actorRole: 'Community Task',
+            communityId: user.id,
+            targetUrl: '/profile?section=tasks',
+            read: true,
+          })
+        );
+      });
+
+    (communityUpdates || [])
+      .filter((upd) => upd.communityId === user.id || upd.communityName === user.name)
+      .forEach((upd) => {
+        communityItems.push(
+          createNotificationRecord({
+            id: `init-com-${user.id}-upd-${upd.id}`,
+            type: 'community_update',
+            title: `Community Update: ${upd.title}`,
+            description: upd.content,
+            timestamp: upd.createdAt || '2026-12-08',
+            actorName: upd.author,
+            actorRole: upd.authorRole,
+            communityId: user.id,
+            targetUrl: '/profile?section=announcements',
+            read: true,
+          })
+        );
+      });
+
+    return communityItems.sort((a, b) => String(b.timestamp).localeCompare(String(a.timestamp)));
+  }
+
+  const isAlumni = user.role === 'alumni';
+  const items = [];
 
   // 1. Existing incoming connection requests / connected peers
   const userPeers = peersByUser[user.id] || {};
@@ -111,7 +250,7 @@ export function buildInitialNotificationsForUser(
           type: 'connection_request',
           title: 'New connection request',
           description: `${peer.name} wants to connect with you on Vistara.`,
-          timestamp: peer.updatedAt || '2026-12-01',
+          timestamp: '2026-12-03',
           actorId: peer.id,
           actorName: peer.name,
           actorRole: peer.memberKind === 'alumni' ? `${peer.role} at ${peer.company}` : `${peer.year} Student`,
@@ -163,11 +302,13 @@ export function buildInitialNotificationsForUser(
     );
   });
 
-  // 3. Project interactions & likes for the user's projects or alumni-supported builds
+  // 3. Project interactions, likes, and showcase updates for both students and alumni
+  let showcaseSeeded = 0;
   projects.forEach((proj) => {
     const isOwner = proj.ownerId === user.id;
     const isAlumniSupporter =
       isAlumni && Array.isArray(proj.alumniSupport) && proj.alumniSupport.some((s) => s.id === user.id);
+    const owner = findMember(proj.ownerId);
 
     if (isOwner && Array.isArray(proj.alumniSupport) && proj.alumniSupport.length > 0) {
       proj.alumniSupport.forEach((sup) => {
@@ -199,11 +340,10 @@ export function buildInitialNotificationsForUser(
           actorName: 'Campus Showcase',
           actorRole: proj.domain,
           targetUrl: `/projects/${proj.id}`,
-          read: true,
+          read: false,
         })
       );
     } else if (isAlumniSupporter) {
-      const owner = findMember(proj.ownerId);
       items.push(
         createNotificationRecord({
           id: `init-proj-alm-${proj.id}`,
@@ -216,7 +356,28 @@ export function buildInitialNotificationsForUser(
           actorRole: owner?.department || proj.domain,
           actorAvatar: owner?.avatar || '',
           targetUrl: `/projects/${proj.id}`,
-          read: true,
+          read: false,
+        })
+      );
+    } else if (showcaseSeeded < 2) {
+      showcaseSeeded += 1;
+      items.push(
+        createNotificationRecord({
+          id: `init-proj-showcase-${proj.id}`,
+          type: 'project_interaction',
+          title: isAlumni
+            ? `Student Project Seeking Feedback: ${proj.title}`
+            : `Featured Project: ${proj.title}`,
+          description: isAlumni
+            ? `${owner ? owner.name : 'A student team'} shared "${proj.title}" (${proj.domain}) — ${proj.summary}`
+            : `${owner ? owner.name : 'A student team'} updated "${proj.title}" in ${proj.domain}.`,
+          timestamp: showcaseSeeded === 1 ? '2026-12-03' : '2026-12-01',
+          actorId: proj.ownerId || '',
+          actorName: owner?.name || 'Campus Project Team',
+          actorRole: owner?.department || proj.domain,
+          actorAvatar: owner?.avatar || '',
+          targetUrl: `/projects/${proj.id}`,
+          read: showcaseSeeded > 1,
         })
       );
     }

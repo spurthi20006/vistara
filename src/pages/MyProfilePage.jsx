@@ -6,6 +6,7 @@ import { ProfessionalLinksSection } from '../components/ProfessionalLinksSection
 import { VisibilitySelector } from '../components/VisibilitySelector';
 import { AlumniPostInteractions } from '../components/AlumniPostInteractions';
 import { AlumniPostTagPicker, PostHashtags } from '../components/AlumniPostTagPicker';
+import { CommunityDashboard } from '../components/community/CommunityDashboard';
 import { useAppData, getVisibilityBadgeLabel } from '../context/AppDataContext';
 import { useToast } from '../hooks/useToast';
 import {
@@ -94,6 +95,14 @@ function buildFormFromUser(user) {
 }
 
 export function MyProfilePage() {
+  const { currentUser } = useAppData();
+  if (currentUser?.role === 'community') {
+    return <CommunityDashboard />;
+  }
+  return <MemberProfilePage />;
+}
+
+function MemberProfilePage() {
   const {
     currentUser,
     updateCurrentUserProfile,
@@ -104,6 +113,7 @@ export function MyProfilePage() {
   const { showToast } = useToast();
 
   const isAlumni = currentUser?.role === 'alumni';
+  const isStudent = currentUser?.role === 'student';
 
   const [isEditing, setIsEditing] = useState(false);
   const [formState, setFormState] = useState(() => buildFormFromUser(currentUser));
@@ -308,7 +318,7 @@ export function MyProfilePage() {
       if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(formState.email.trim())) {
         nextErrors.email = 'Enter a valid email address.';
       }
-      if (!/^[A-Za-z0-9-]{5,20}$/.test(formState.usn.trim())) {
+      if (isStudent && !/^[A-Za-z0-9-]{5,20}$/.test(formState.usn.trim())) {
         nextErrors.usn = 'Enter a valid USN (5-20 alphanumeric characters, e.g. 1IP22CS042).';
       }
       if (formState.bio.trim().length < 15) {
@@ -766,7 +776,7 @@ export function MyProfilePage() {
                 >
                   + Post
                 </button>
-              ) : (
+              ) : isStudent ? (
                 <button
                   type="button"
                   className="btn btn-outline btn-sm"
@@ -776,7 +786,7 @@ export function MyProfilePage() {
                     ? 'Update Teammate Search'
                     : '+ Ask for Teammates'}
                 </button>
-              )}
+              ) : null}
               <button
                 type="button"
                 className="btn btn-primary btn-sm"
@@ -1153,7 +1163,7 @@ export function MyProfilePage() {
                 profile={currentUser}
                 isOwner={true}
                 allowEdit={false}
-                showResume={!isAlumni}
+                showResume={isStudent}
                 isLoading={isLoadingLinks}
               />
             </>
@@ -1346,7 +1356,7 @@ export function MyProfilePage() {
               <div className="two-col-grid">
                 <div className="form-field">
                   <label htmlFor="prof-usn" className="form-label">
-                    USN {isAlumni && <span className="field-optional">(Optional)</span>}
+                    USN {!isStudent && <span className="field-optional">(Optional)</span>}
                   </label>
                   <input
                     ref={refs.usn}
@@ -1369,7 +1379,7 @@ export function MyProfilePage() {
                 <div className="form-field">
                   <label htmlFor="prof-dept" className="form-label">
                     Branch / Department ({TOTAL_CAMPUS_BRANCHES} Branches){' '}
-                    {isAlumni && <span className="field-optional">(Optional)</span>}
+                    {!isStudent && <span className="field-optional">(Optional)</span>}
                   </label>
                   <select
                     id="prof-dept"

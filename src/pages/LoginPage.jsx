@@ -52,7 +52,7 @@ export function LoginPage() {
       title: 'Welcome back',
       message: `Signed in as ${user.name} (${user.roleLabel}).`,
     });
-    navigate('/');
+    navigate(user.role === 'community' ? '/profile' : '/');
   };
 
   const errorEntries = Object.entries(errors);
@@ -61,7 +61,7 @@ export function LoginPage() {
     <section className="page-section">
       <PageMeta
         title="Member Login"
-        description="Sign in to Vistara as a student or alumni mentor."
+        description="Sign in to Vistara as a student, alumni mentor, or campus community."
       />
       <div className="container auth-container">
         <div className="card auth-card">
@@ -96,6 +96,7 @@ export function LoginPage() {
                   >
                     <option value="student">Student</option>
                     <option value="alumni">Alumni</option>
+                    <option value="community">Community</option>
                   </select>
                 </div>
 
@@ -113,7 +114,13 @@ export function LoginPage() {
                     onChange={(e) => setEmail(e.target.value)}
                     aria-invalid={Boolean(errors.email)}
                     aria-describedby={errors.email ? 'login-email-err' : undefined}
-                    placeholder="kabir.sharma@vistara.edu.in"
+                    placeholder={
+                      roleChoice === 'community'
+                        ? 'systems.guild@vistara.edu.in'
+                        : roleChoice === 'alumni'
+                        ? 'aarav.mehta@vistara.edu.in'
+                        : 'kabir.sharma@vistara.edu.in'
+                    }
                   />
                   {errors.email && (
                     <span id="login-email-err" className="field-error">

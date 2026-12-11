@@ -4,6 +4,7 @@ import {
   createNotificationRecord,
   buildInitialNotificationsForUser,
 } from '../utils/notifications';
+import { createInitialCommunityDashboardState } from '../data/communityDashboardSeed';
 import {
   normalizeHttpUrl,
   validateLinkedInUrl,
@@ -116,9 +117,23 @@ const INITIAL_PEERS_BY_USER = {
   'stu-kabir-sharma': {
     'stu-devansh-verma': 'connected',
     'alm-aarav-mehta': 'connected',
+    'stu-meera-iyer': 'incoming',
+    'stu-zoya-khan': 'incoming',
   },
   'alm-aarav-mehta': {
     'stu-kabir-sharma': 'connected',
+    'stu-meera-iyer': 'incoming',
+    'stu-rahul-verma': 'incoming',
+  },
+  'stu-meera-iyer': {
+    'stu-kabir-sharma': 'pending',
+    'alm-aarav-mehta': 'pending',
+  },
+  'stu-zoya-khan': {
+    'stu-kabir-sharma': 'pending',
+  },
+  'stu-rahul-verma': {
+    'alm-aarav-mehta': 'pending',
   },
   'coord-dr-kavita-rao': {
     'stu-kabir-sharma': 'connected',
@@ -227,6 +242,25 @@ const DEFAULT_MEMBER_PROFILES = {
     bio: 'Designs high-throughput payment settlement pipelines and mentors final-year undergraduates on system design interviews.',
     updatedAt: '2026-11-18',
   },
+  community: {
+    id: 'com-systems-guild',
+    name: 'Systems & Cloud Guild',
+    email: 'systems.guild@vistara.edu.in',
+    role: 'community',
+    roleLabel: 'Community',
+    category: 'Engineering',
+    department: 'Computer Science & Engineering',
+    yearOrBatch: 'Campus Community',
+    location: 'Academic Block B, Lab 3',
+    meetingSchedule: 'Thursdays, 5:30 PM - Academic Block B, Lab 3',
+    githubUrl: 'https://github.com/vistara-systems-guild',
+    linkedinUrl: '',
+    portfolioUrl: 'https://vistara.edu.in/communities/com-systems-guild',
+    skills: ['Linux', 'Docker', 'Kubernetes', 'Distributed Systems', 'Go'],
+    interests: ['Workshops', 'Open Source', 'Hackathons'],
+    bio: 'Hands-on sessions covering Linux internals, container orchestration, distributed caching, and resilient API design.',
+    updatedAt: '2026-11-18',
+  },
 };
 
 export function AppDataProvider({ children }) {
@@ -274,7 +308,11 @@ export function AppDataProvider({ children }) {
   currentUserRef.current = currentUser;
 
   const findMemberProfile = useCallback((memberId, memberName = '') => {
-    const all = [...(alumniRef.current || []), ...(studentsRef.current || [])];
+    const all = [
+      ...(alumniRef.current || []),
+      ...(studentsRef.current || []),
+      ...(communitiesRef.current || []),
+    ];
     return all.find(
       (m) =>
         (memberId && m.id === memberId) ||
@@ -287,9 +325,20 @@ export function AppDataProvider({ children }) {
     if (Array.isArray(map?.[userId])) return map[userId];
     const member = findMemberProfile(userId);
     if (!member) return [];
-    const roleHint = member.graduationYear !== undefined || member.company !== undefined ? 'alumni' : 'student';
+    const roleHint =
+      member.role === 'community' || member.meetingSchedule !== undefined || member.membersCount !== undefined
+        ? 'community'
+        : member.graduationYear !== undefined || member.company !== undefined
+        ? 'alumni'
+        : 'student';
     return buildInitialNotificationsForUser(
-      { ...member, role: member.role === 'student' || member.role === 'alumni' ? member.role : roleHint },
+      {
+        ...member,
+        role:
+          member.role === 'student' || member.role === 'alumni' || member.role === 'community'
+            ? member.role
+            : roleHint,
+      },
       {
         alumni: alumniRef.current || [],
         students: studentsRef.current || [],
@@ -307,7 +356,34 @@ export function AppDataProvider({ children }) {
     if (!currentUser?.id) return;
     setNotificationsByUser((prev) => {
       const safePrev = prev && typeof prev === 'object' ? prev : {};
-      if (Array.isArray(safePrev[currentUser.id])) return prev;
+      const existing = safePrev[currentUser.id];
+      const needsCommunitySeed =
+        currentUser.role === 'community' &&
+        (!Array.isArray(existing) ||
+          (existing.length === 0 &&
+            (() => {
+              try {
+                return window.localStorage.getItem(`vistara-com-notifs-${currentUser.id}`) !== '1';
+              } catch {
+                return true;
+              }
+            })()) ||
+          existing.some(
+            (n) =>
+              n.communityId !== currentUser.id &&
+              !String(n.id || '').startsWith(`init-com-${currentUser.id}`)
+          ));
+
+      if (Array.isArray(existing) && !needsCommunitySeed) return prev;
+
+      if (currentUser.role === 'community') {
+        try {
+          window.localStorage.setItem(`vistara-com-notifs-${currentUser.id}`, '1');
+        } catch {
+          // Ignore storage quota errors
+        }
+      }
+
       return {
         ...safePrev,
         [currentUser.id]: buildInitialNotificationsForUser(currentUser, {
@@ -324,11 +400,143 @@ export function AppDataProvider({ children }) {
     });
   }, [currentUser, setNotificationsByUser]);
 
+  useEffect(() => {
+    try {
+      if (window.localStorage.getItem('vistara-incoming-requests-v1') === '1') return;
+      window.localStorage.setItem('vistara-incoming-requests-v1', '1');
+    } catch {
+      return;
+    }
+
+    setPeersByUser((prev) => {
+      const safePrev = prev && typeof prev === 'object' ? { ...prev } : {};
+      let changed = false;
+      Object.entries(INITIAL_PEERS_BY_USER).forEach(([uid, seedMap]) => {
+        const currentMap = safePrev[uid] ? { ...safePrev[uid] } : {};
+        Object.entries(seedMap).forEach(([peerId, status]) => {
+          if (!currentMap[peerId]) {
+            currentMap[peerId] = status;
+            changed = true;
+          }
+        });
+        safePrev[uid] = currentMap;
+      });
+      return changed ? safePrev : prev;
+    });
+
+    setNotificationsByUser((prev) => {
+      const safePrev = prev && typeof prev === 'object' ? { ...prev } : {};
+      let changed = false;
+      Object.entries(INITIAL_PEERS_BY_USER).forEach(([uid, seedMap]) => {
+        const existingList = Array.isArray(safePrev[uid]) ? safePrev[uid] : null;
+        if (!existingList) return;
+        const incomingNotifs = [];
+        Object.entries(seedMap).forEach(([peerId, status]) => {
+          if (status !== 'incoming') return;
+          const alreadyExists = existingList.some(
+            (n) => n.type === 'connection_request' && n.actorId === peerId
+          );
+          if (alreadyExists) return;
+          const peer = findMemberProfile(peerId);
+          if (!peer) return;
+          const isAlm = peer.graduationYear !== undefined || peer.company !== undefined;
+          incomingNotifs.push(
+            createNotificationRecord({
+              id: `init-req-${uid}-${peer.id}`,
+              type: 'connection_request',
+              title: 'New connection request',
+              description: `${peer.name} wants to connect with you on Vistara.`,
+              timestamp: '2026-12-03',
+              actorId: peer.id,
+              actorName: peer.name,
+              actorRole: isAlm ? `${peer.role} at ${peer.company}` : `${peer.year} Student`,
+              actorAvatar: peer.avatar || '',
+              targetUrl: isAlm ? `/alumni/${peer.id}` : `/students/${peer.id}`,
+              read: false,
+            })
+          );
+        });
+        if (incomingNotifs.length > 0) {
+          safePrev[uid] = [...incomingNotifs, ...existingList];
+          changed = true;
+        }
+      });
+      return changed ? safePrev : prev;
+    });
+  }, [findMemberProfile, setPeersByUser, setNotificationsByUser]);
+
+  useEffect(() => {
+    try {
+      if (window.localStorage.getItem('vistara-project-notifs-v1') === '1') return;
+      window.localStorage.setItem('vistara-project-notifs-v1', '1');
+    } catch {
+      return;
+    }
+
+    setNotificationsByUser((prev) => {
+      const safePrev = prev && typeof prev === 'object' ? { ...prev } : {};
+      let changed = false;
+      Object.keys(safePrev).forEach((uid) => {
+        const existingList = Array.isArray(safePrev[uid]) ? safePrev[uid] : null;
+        if (!existingList) return;
+        const member = findMemberProfile(uid);
+        const userObj =
+          currentUserRef.current?.id === uid
+            ? currentUserRef.current
+            : member
+            ? {
+                ...member,
+                role:
+                  member.role === 'student' || member.role === 'alumni'
+                    ? member.role
+                    : member.graduationYear !== undefined || member.company !== undefined
+                    ? 'alumni'
+                    : 'student',
+              }
+            : null;
+        if (!userObj) return;
+        const rebuilt = buildInitialNotificationsForUser(userObj, {
+          alumni: alumniRef.current || [],
+          students: studentsRef.current || [],
+          alumniPosts: alumniPostsRef.current || [],
+          projects: projectsRef.current || [],
+          hackathons: hackathonsRef.current || [],
+          communityUpdates: communityUpdatesRef.current || [],
+          peersByUser: peersByUserRef.current || {},
+          messagesByThread: messagesByThreadRef.current || {},
+        });
+        const existingIds = new Set(existingList.map((n) => n.id));
+        const missingProjectNotifs = rebuilt.filter(
+          (n) => String(n.id || '').startsWith('init-proj-showcase-') && !existingIds.has(n.id)
+        );
+        if (missingProjectNotifs.length > 0) {
+          safePrev[uid] = [...missingProjectNotifs, ...existingList].sort((a, b) =>
+            String(b.timestamp).localeCompare(String(a.timestamp))
+          );
+          changed = true;
+        }
+      });
+      return changed ? safePrev : prev;
+    });
+  }, [findMemberProfile, setNotificationsByUser]);
+
   const appendNotifications = useCallback(
     (recipientIds, payload) => {
+      const isHackOrCommunity =
+        payload?.type === 'hackathon_event' ||
+        String(payload?.targetUrl || '').startsWith('/hackathons') ||
+        String(payload?.targetUrl || '').startsWith('/communities');
+      const alumniIdSet = new Set((alumniRef.current || []).map((a) => a.id));
+
       const ids = Array.from(
         new Set((Array.isArray(recipientIds) ? recipientIds : [recipientIds]).filter(Boolean))
-      ).filter((id) => id !== 'guest' && id !== currentUserRef.current?.id);
+      ).filter((id) => {
+        if (id === 'guest' || id === currentUserRef.current?.id) return false;
+        if (isHackOrCommunity && (alumniIdSet.has(id) || String(id).startsWith('alm-'))) {
+          return false;
+        }
+        return true;
+      });
       if (ids.length === 0) return;
 
       const actor = currentUserRef.current;
@@ -355,12 +563,15 @@ export function AppDataProvider({ children }) {
 
   const loginAsRole = useCallback(
     (roleKey, customEmail) => {
-      const safeRole = roleKey === 'alumni' ? 'alumni' : 'student';
+      const safeRole =
+        roleKey === 'alumni' ? 'alumni' : roleKey === 'community' ? 'community' : 'student';
       const preset = DEFAULT_MEMBER_PROFILES[safeRole] || DEFAULT_MEMBER_PROFILES.student;
       const persistedRecord =
         safeRole === 'student'
           ? (studentsRef.current || []).find((s) => s.id === preset.id)
-          : (alumniRef.current || []).find((a) => a.id === preset.id);
+          : safeRole === 'alumni'
+          ? (alumniRef.current || []).find((a) => a.id === preset.id)
+          : (communitiesRef.current || []).find((c) => c.id === preset.id);
 
       const merged = {
         ...preset,
@@ -372,11 +583,13 @@ export function AppDataProvider({ children }) {
             ? persistedRecord?.jobRole || persistedRecord?.role || preset.jobRole
             : '',
         yearOrBatch:
-          persistedRecord?.yearOrBatch ||
-          persistedRecord?.year ||
-          (persistedRecord?.graduationYear
-            ? `Class of ${persistedRecord.graduationYear}`
-            : preset.yearOrBatch),
+          safeRole === 'community'
+            ? persistedRecord?.category || preset.yearOrBatch
+            : persistedRecord?.yearOrBatch ||
+              persistedRecord?.year ||
+              (persistedRecord?.graduationYear
+                ? `Class of ${persistedRecord.graduationYear}`
+                : preset.yearOrBatch),
         email: customEmail
           ? customEmail.trim()
           : persistedRecord?.email || preset.email,
@@ -389,22 +602,38 @@ export function AppDataProvider({ children }) {
 
   const registerUser = useCallback(
     (payload) => {
-      const roleKey = payload.role === 'alumni' ? 'alumni' : 'student';
+      const roleKey =
+        payload.role === 'alumni'
+          ? 'alumni'
+          : payload.role === 'community'
+          ? 'community'
+          : 'student';
       const newUser = {
-        id: `usr-${Date.now()}`,
+        id: roleKey === 'community' ? `com-${Date.now()}` : `usr-${Date.now()}`,
         name: payload.name.trim(),
         email: payload.email.trim(),
         role: roleKey,
-        roleLabel: roleKey === 'alumni' ? 'Alumni Mentor' : 'Student',
+        roleLabel:
+          roleKey === 'alumni'
+            ? 'Alumni Mentor'
+            : roleKey === 'community'
+            ? 'Community'
+            : 'Student',
         jobRole: roleKey === 'alumni' ? 'Alumni Mentor' : '',
         company: roleKey === 'alumni' ? 'Alumni Network' : '',
-        location: roleKey === 'alumni' ? 'India' : '',
+        location: roleKey === 'alumni' ? 'India' : roleKey === 'community' ? 'Main Campus' : '',
+        category: roleKey === 'community' ? 'Campus Club' : '',
         usn: payload.usn ? payload.usn.trim().toUpperCase() : '',
         department: payload.department,
-        yearOrBatch: payload.graduationYear,
+        yearOrBatch: roleKey === 'community' ? 'Campus Community' : payload.graduationYear,
         year: payload.graduationYear || '1st Year B.E',
         graduationYear: payload.graduationYear || '2024',
-        avatar: roleKey === 'alumni' ? '/images/avatar-1.webp' : '/images/avatar-5.webp',
+        avatar:
+          roleKey === 'alumni'
+            ? '/images/avatar-1.webp'
+            : roleKey === 'community'
+            ? '/images/project-campus-pulse.webp'
+            : '/images/avatar-5.webp',
         githubUrl: 'https://github.com/vistara',
         linkedinUrl: '',
         resumeUrl: '',
@@ -412,7 +641,12 @@ export function AppDataProvider({ children }) {
         resumeSize: 0,
         portfolioUrl: '',
         skills: ['Campus Member'],
-        interests: roleKey === 'student' ? ['Software Engineering'] : [],
+        interests:
+          roleKey === 'student'
+            ? ['Software Engineering']
+            : roleKey === 'community'
+            ? ['Workshops', 'Campus Events']
+            : [],
         mentorshipTopics: roleKey === 'alumni' ? ['Career Guidance'] : [],
         lookingForTeam: roleKey === 'student',
         preferredTrack: 'Campus Sustainability',
@@ -420,14 +654,17 @@ export function AppDataProvider({ children }) {
         teammateNote: '',
         teammateVisibility: 'public',
         teammateDepartments: [],
-        bio: 'New Vistara community member.',
+        bio:
+          roleKey === 'community'
+            ? 'Student-led campus community on Vistara.'
+            : 'New Vistara community member.',
         utm: payload.utm,
         updatedAt: new Date().toISOString().slice(0, 10),
       };
       setCurrentUser(newUser);
       if (roleKey === 'student') {
         setStudents((prev) => [newUser, ...prev]);
-      } else {
+      } else if (roleKey === 'alumni') {
         setAlumni((prev) => [
           {
             ...newUser,
@@ -435,10 +672,30 @@ export function AppDataProvider({ children }) {
           },
           ...prev,
         ]);
+      } else {
+        setCommunities((prev) => [
+          {
+            id: newUser.id,
+            name: newUser.name,
+            category: 'Campus Club',
+            logo: newUser.name.slice(0, 2).toUpperCase(),
+            banner: '/images/project-campus-pulse.webp',
+            membersCount: 1,
+            joined: true,
+            lead: newUser.name,
+            location: 'Main Campus',
+            meetingSchedule: 'Weekly Campus Session',
+            tags: newUser.interests,
+            organizers: [],
+            upcomingEvents: [],
+            description: newUser.bio,
+          },
+          ...prev,
+        ]);
       }
       return newUser;
     },
-    [setCurrentUser, setStudents, setAlumni]
+    [setCurrentUser, setStudents, setAlumni, setCommunities]
   );
 
   const logout = useCallback(() => {
@@ -497,6 +754,21 @@ export function AppDataProvider({ children }) {
                   graduationYear: updates.graduationYear || a.graduationYear,
                 }
               : a
+          )
+        );
+      }
+
+      if (prev.role === 'community') {
+        setCommunities((cList) =>
+          cList.map((c) =>
+            c.id === prev.id
+              ? {
+                  ...c,
+                  name: updated.name || c.name,
+                  description: updated.bio || c.description,
+                  location: updated.location || c.location,
+                }
+              : c
           )
         );
       }
@@ -722,7 +994,53 @@ export function AppDataProvider({ children }) {
           : c
       )
     );
-  }, []);
+    const activeUser = currentUserRef.current;
+    if (activeUser && activeUser.role === 'student') {
+      try {
+        const raw = window.localStorage.getItem('vistara-community-dashboard-v1');
+        const map = raw ? JSON.parse(raw) : {};
+        const targetCommunity = (communitiesRef.current || []).find((c) => c.id === communityId);
+        const existingState =
+          map[communityId] && typeof map[communityId] === 'object'
+            ? map[communityId]
+            : createInitialCommunityDashboardState(targetCommunity);
+        const requests = Array.isArray(existingState.joinRequests) ? existingState.joinRequests : [];
+        const alreadyRequested = requests.some(
+          (r) =>
+            r.studentId === activeUser.id ||
+            (r.email && activeUser.email && r.email.toLowerCase() === activeUser.email.toLowerCase())
+        );
+        if (!alreadyRequested) {
+          map[communityId] = {
+            ...existingState,
+            joinRequests: [
+              {
+                id: `jreq-${Date.now()}`,
+                studentId: activeUser.id,
+                name: activeUser.name,
+                email: activeUser.email,
+                department: activeUser.department || 'Computer Science & Engineering',
+                year: activeUser.yearOrBatch || activeUser.year || 'Student',
+                message: 'Requested to join this campus community via Vistara.',
+                requestedAt: new Date().toISOString().slice(0, 10),
+              },
+              ...requests,
+            ],
+          };
+          window.localStorage.setItem('vistara-community-dashboard-v1', JSON.stringify(map));
+          appendNotifications(communityId, {
+            type: 'community_join_request',
+            communityId,
+            title: `Join request: ${activeUser.name}`,
+            description: `${activeUser.name} requested to join ${targetCommunity?.name || 'your community'}.`,
+            targetUrl: '/profile?section=members',
+          });
+        }
+      } catch {
+        // Ignore storage quota errors
+      }
+    }
+  }, [appendNotifications]);
 
   const leaveCommunity = useCallback((communityId) => {
     setCommunities((prev) =>
@@ -1043,6 +1361,19 @@ export function AppDataProvider({ children }) {
           targetUrl: `/projects/${newProject.id}`,
         });
       }
+      const creditedSet = new Set(creditedAlumniIds);
+      const generalTargets = [
+        ...(studentsRef.current || []).map((s) => s.id),
+        ...(alumniRef.current || []).map((a) => a.id),
+      ].filter((id) => id && !creditedSet.has(id));
+      if (generalTargets.length > 0) {
+        appendNotifications(generalTargets, {
+          type: 'project_interaction',
+          title: `New project: "${newProject.title}"`,
+          description: `${currentUser?.name || 'A campus contributor'} published "${newProject.title}" in ${newProject.domain}.`,
+          targetUrl: `/projects/${newProject.id}`,
+        });
+      }
       return newProject;
     },
     [currentUser, appendNotifications]
@@ -1338,6 +1669,8 @@ export function AppDataProvider({ children }) {
           targetUrl:
             currentUser.role === 'alumni'
               ? `/alumni/${currentUser.id}`
+              : currentUser.role === 'community'
+              ? `/communities/${currentUser.id}`
               : `/students/${currentUser.id}`,
         });
       }
@@ -1361,6 +1694,22 @@ export function AppDataProvider({ children }) {
         safePrev[targetId] = targetPeers;
         return safePrev;
       });
+      setNotificationsByUser((prev) => {
+        const safePrev = prev && typeof prev === 'object' ? prev : {};
+        const list = Array.isArray(safePrev[currentUser.id]) ? safePrev[currentUser.id] : [];
+        const hasMatch = list.some(
+          (n) => n.type === 'connection_request' && n.actorId === targetId && !n.read
+        );
+        if (!hasMatch) return prev;
+        return {
+          ...safePrev,
+          [currentUser.id]: list.map((n) =>
+            n.type === 'connection_request' && n.actorId === targetId
+              ? { ...n, read: true }
+              : n
+          ),
+        };
+      });
       appendNotifications(targetId, {
         type: 'connection_accepted',
         title: 'Connection request accepted',
@@ -1371,7 +1720,7 @@ export function AppDataProvider({ children }) {
             : `/students/${currentUser.id}`,
       });
     },
-    [currentUser, setPeersByUser, appendNotifications]
+    [currentUser, setPeersByUser, setNotificationsByUser, appendNotifications]
   );
 
   const removePeer = useCallback(
@@ -1389,8 +1738,20 @@ export function AppDataProvider({ children }) {
         safePrev[targetId] = targetPeers;
         return safePrev;
       });
+      setNotificationsByUser((prev) => {
+        const safePrev = prev && typeof prev === 'object' ? prev : {};
+        const list = Array.isArray(safePrev[currentUser.id]) ? safePrev[currentUser.id] : [];
+        const nextList = list.filter(
+          (n) => !(n.type === 'connection_request' && n.actorId === targetId)
+        );
+        if (nextList.length === list.length) return prev;
+        return {
+          ...safePrev,
+          [currentUser.id]: nextList,
+        };
+      });
     },
-    [currentUser, setPeersByUser]
+    [currentUser, setPeersByUser, setNotificationsByUser]
   );
 
   const sendMessage = useCallback(
@@ -1479,6 +1840,15 @@ export function AppDataProvider({ children }) {
           item.type !== 'hackathon_event' &&
           !String(item.targetUrl || '').startsWith('/hackathons') &&
           !String(item.targetUrl || '').startsWith('/communities')
+      );
+    }
+    if (currentUser.role === 'community') {
+      return rawList.filter(
+        (item) =>
+          item.communityId === currentUser.id ||
+          String(item.id || '').startsWith(`init-com-${currentUser.id}`) ||
+          String(item.targetUrl || '').startsWith('/profile') ||
+          String(item.targetUrl || '').startsWith(`/communities/${currentUser.id}`)
       );
     }
     return rawList;

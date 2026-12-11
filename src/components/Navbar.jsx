@@ -72,22 +72,25 @@ export function Navbar() {
     };
   }, [mobileOpen]);
 
+  const isCommunity = currentUser?.role === 'community';
+
   const roleNavItems = useMemo(() => {
+    if (isCommunity) return [];
     let items = [...PUBLIC_NAV_ITEMS];
     if (currentUser?.role === 'alumni') {
       items = items.filter((item) => item.to !== '/communities' && item.to !== '/hackathons');
     }
     return items;
-  }, [currentUser]);
+  }, [currentUser, isCommunity]);
 
   const mobileNavItems = useMemo(() => {
-    if (!currentUser) return roleNavItems;
+    if (!currentUser || isCommunity) return [];
     return [
       ...roleNavItems,
       { to: '/notifications', label: 'Notifications' },
       { to: '/profile', label: 'My Profile' },
     ];
-  }, [roleNavItems, currentUser]);
+  }, [roleNavItems, currentUser, isCommunity]);
 
   const roleShortLabel = currentUser?.roleLabel?.split(' ')[0] || 'Member';
   const avatarInitials = (currentUser?.name || 'V')
@@ -103,8 +106,8 @@ export function Navbar() {
     closeMobileMenu();
     showToast({
       type: 'info',
-      title: 'Signed out',
-      message: 'Please sign in to your student or alumni account.',
+      title: 'Logged out',
+      message: 'Please sign in to continue.',
     });
     navigate('/login');
   };
@@ -113,14 +116,14 @@ export function Navbar() {
     <header className={`site-header ${scrollY > 10 ? 'is-scrolled' : ''}`}>
       <div className="container navbar-single-row">
         <div className="navbar-left-group">
-          <Link to="/" className="navbar-brand" aria-label="Vistara home">
+          <Link to={isCommunity ? '/profile' : '/'} className="navbar-brand" aria-label="Vistara home">
             <span className="brand-mark" aria-hidden="true">
               V
             </span>
             <span className="brand-text">Vistara</span>
           </Link>
 
-          {currentUser && !isAuthPage && (
+          {currentUser && !isAuthPage && !isCommunity && (
             <nav className="navbar-inline-nav" aria-label="Main navigation">
               {roleNavItems.map((item) => (
                 <NavLink
@@ -137,7 +140,7 @@ export function Navbar() {
         </div>
 
         <div className="navbar-right-group">
-          {currentUser && !isAuthPage && (
+          {currentUser && !isAuthPage && !isCommunity && (
             <div className="navbar-desktop-search">
               <SiteSearch />
             </div>
@@ -185,7 +188,7 @@ export function Navbar() {
             <span className="theme-toggle-text">{theme === 'dark' ? 'Light' : 'Dark'}</span>
           </button>
 
-          {currentUser && !isAuthPage && <NotificationBell variant="navbar" />}
+          {currentUser && !isAuthPage && !isCommunity && <NotificationBell variant="navbar" />}
 
           {currentUser ? (
             <div className="navbar-user-menu" ref={userMenuRef}>
@@ -235,21 +238,23 @@ export function Navbar() {
                     <strong>{currentUser.name}</strong>
                     <span>{currentUser.roleLabel}</span>
                   </div>
-                  <Link
-                    to="/profile"
-                    role="menuitem"
-                    className="navbar-dropdown-item"
-                    onClick={() => setUserMenuOpen(false)}
-                  >
-                    My Profile
-                  </Link>
+                  {!isCommunity && (
+                    <Link
+                      to="/profile"
+                      role="menuitem"
+                      className="navbar-dropdown-item"
+                      onClick={() => setUserMenuOpen(false)}
+                    >
+                      My Profile
+                    </Link>
+                  )}
                   <button
                     type="button"
                     role="menuitem"
                     className="navbar-dropdown-item navbar-dropdown-signout"
                     onClick={handleLogout}
                   >
-                    Sign out ({roleShortLabel})
+                    Logout ({roleShortLabel})
                   </button>
                 </div>
               )}
@@ -313,7 +318,7 @@ export function Navbar() {
             tabIndex={-1}
           >
             <div className="mobile-menu-header">
-              <Link to="/" className="navbar-brand" onClick={closeMobileMenu}>
+              <Link to={isCommunity ? '/profile' : '/'} className="navbar-brand" onClick={closeMobileMenu}>
                 <span className="brand-mark" aria-hidden="true">
                   V
                 </span>
@@ -360,7 +365,7 @@ export function Navbar() {
               </button>
               {currentUser && (
                 <button type="button" className="btn btn-outline" onClick={handleLogout}>
-                  Sign out
+                  Logout
                 </button>
               )}
             </div>

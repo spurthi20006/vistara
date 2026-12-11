@@ -30,6 +30,22 @@ export function NotificationsPage() {
 
   const [activeFilter, setActiveFilter] = useState('all');
 
+  const isCommunity = currentUser?.role === 'community';
+
+  const tabs = useMemo(() => {
+    if (isCommunity) {
+      return [
+        { key: 'all', label: 'All' },
+        { key: 'unread', label: 'Unread' },
+        { key: 'connections', label: 'Join Requests' },
+        { key: 'events', label: 'Events' },
+        { key: 'activity', label: 'Tasks & Feedback' },
+        { key: 'announcements', label: 'Updates' },
+      ];
+    }
+    return FILTER_TABS;
+  }, [isCommunity]);
+
   const visibleNotifications = useMemo(() => {
     if (activeFilter === 'all') return notifications;
     if (activeFilter === 'unread') {
@@ -38,7 +54,7 @@ export function NotificationsPage() {
     return notifications.filter((item) => {
       const meta = NOTIFICATION_TYPE_META[item.type];
       if (!meta) return false;
-      if (activeFilter === 'events') {
+      if (!isCommunity && activeFilter === 'events') {
         return (
           meta.filterGroup === 'events' ||
           meta.filterGroup === 'announcements' ||
@@ -47,7 +63,7 @@ export function NotificationsPage() {
       }
       return meta.filterGroup === activeFilter;
     });
-  }, [notifications, activeFilter]);
+  }, [notifications, activeFilter, isCommunity]);
 
   const handleOpenNotification = (item) => {
     if (!item.read) {
@@ -65,6 +81,14 @@ export function NotificationsPage() {
     });
   };
 
+  const handleBack = () => {
+    if (window.history.state && window.history.state.idx > 0) {
+      navigate(-1);
+    } else {
+      navigate(isCommunity ? '/profile' : '/');
+    }
+  };
+
   return (
     <section className="page-section">
       <PageMeta
@@ -78,6 +102,8 @@ export function NotificationsPage() {
             <p className="page-subtitle">
               {currentUser?.role === 'alumni'
                 ? 'Connection requests, direct messages, student project mentions, and post engagement.'
+                : isCommunity
+                ? 'Member join requests, community event registrations, discussions, tasks, and updates.'
                 : 'Connection requests, messages, project interactions, hackathons, announcements, and internship opportunities.'}
             </p>
           </div>
@@ -87,6 +113,13 @@ export function NotificationsPage() {
                 {unreadNotificationsCount} Unread
               </span>
             )}
+            <button
+              type="button"
+              className="btn btn-outline btn-sm"
+              onClick={handleBack}
+            >
+              Back
+            </button>
             <button
               type="button"
               className="btn btn-primary btn-sm"
@@ -99,7 +132,7 @@ export function NotificationsPage() {
         </div>
 
         <div className="notifications-filter-bar" role="tablist" aria-label="Filter notifications">
-          {FILTER_TABS.map((tab) => {
+          {tabs.map((tab) => {
             const label =
               tab.key === 'unread'
                 ? `Unread (${unreadNotificationsCount})`

@@ -1,4 +1,4 @@
-import { useParams, Link } from 'react-router-dom';
+import { useParams, useLocation, useNavigate, Link } from 'react-router-dom';
 import { PageMeta } from '../components/PageMeta';
 import { CopyButton } from '../components/CopyButton';
 import { ProfessionalLinksSection } from '../components/ProfessionalLinksSection';
@@ -14,7 +14,19 @@ import './ProfileDetailPage.css';
 
 export function ProfileDetailPage({ kind }) {
   const { id } = useParams();
+  const location = useLocation();
+  const navigate = useNavigate();
   const { alumni, students, currentUser, alumniPosts, peers } = useAppData();
+  const isCommunityViewer = currentUser?.role === 'community';
+  const communityBackTarget = location.state?.from || '/profile?section=members';
+
+  const handleCommunityBack = () => {
+    if (window.history.state && window.history.state.idx > 0) {
+      navigate(-1);
+    } else {
+      navigate(communityBackTarget);
+    }
+  };
 
   const records = kind === 'alumni' ? alumni : students;
   const person = records.find((item) => item.id === id);
@@ -37,12 +49,22 @@ export function ProfileDetailPage({ kind }) {
               No {kind === 'alumni' ? 'alumni' : 'student'} record matched that profile address.
             </p>
             <div>
-              <Link
-                to={kind === 'alumni' ? '/alumni' : '/students'}
-                className="btn btn-primary"
-              >
-                Back to {kind === 'alumni' ? 'Alumni Directory' : 'Students Directory'}
-              </Link>
+              {isCommunityViewer ? (
+                <button
+                  type="button"
+                  className="btn btn-primary"
+                  onClick={handleCommunityBack}
+                >
+                  &larr; Back
+                </button>
+              ) : (
+                <Link
+                  to={kind === 'alumni' ? '/alumni' : '/students'}
+                  className="btn btn-primary"
+                >
+                  Back to {kind === 'alumni' ? 'Alumni Directory' : 'Students Directory'}
+                </Link>
+              )}
             </div>
           </div>
         </div>
@@ -58,13 +80,23 @@ export function ProfileDetailPage({ kind }) {
       />
       <div className="container profile-detail-container">
         <div className="page-header-row no-print">
-          <Link
-            to={kind === 'alumni' ? '/alumni' : '/students'}
-            className="btn btn-outline btn-sm"
-          >
-            &larr; Back to {kind === 'alumni' ? 'Alumni' : 'Students'}
-          </Link>
-          {person.id !== currentUser?.id && (
+          {isCommunityViewer ? (
+            <button
+              type="button"
+              className="btn btn-outline btn-sm"
+              onClick={handleCommunityBack}
+            >
+              &larr; Back
+            </button>
+          ) : (
+            <Link
+              to={kind === 'alumni' ? '/alumni' : '/students'}
+              className="btn btn-outline btn-sm"
+            >
+              &larr; Back to {kind === 'alumni' ? 'Alumni' : 'Students'}
+            </Link>
+          )}
+          {!isCommunityViewer && person.id !== currentUser?.id && (
             <Link to={`/messages?to=${person.id}`} className="btn btn-primary btn-sm">
               Message {person.name.split(' ')[0]}
             </Link>

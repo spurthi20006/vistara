@@ -276,16 +276,6 @@ export function HackathonDetailPage() {
         </div>
 
         <article className="card detail-panel">
-          {hasText(hackathon.banner) && (
-            <div className="detail-banner-wrap">
-              <img
-                src={hackathon.banner}
-                alt={`${hackathonName} banner`}
-                className="detail-banner-img"
-              />
-            </div>
-          )}
-
           <header className="detail-hero">
             <div className="detail-hero-text">
               {(hasText(hackathonDates) || hasText(hackathon.mode) || existingUserApp) && (

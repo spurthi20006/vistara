@@ -84,13 +84,13 @@ export function RegisterPage() {
       utm: latestUtm,
     };
 
-    registerUser(registrationRequestPayload);
+    const created = registerUser(registrationRequestPayload);
     showToast({
       type: 'success',
       title: 'Registration successful',
       message: `Account created for ${registrationRequestPayload.name}.`,
     });
-    navigate('/');
+    navigate(created.role === 'community' ? '/profile' : '/');
   };
 
   const errorEntries = Object.entries(errors);
@@ -99,7 +99,7 @@ export function RegisterPage() {
     <section className="page-section">
       <PageMeta
         title="Register"
-        description="Create your Vistara student or alumni account to join campus communities and publish builds."
+        description="Create your Vistara student, alumni, or community account to join campus clubs and publish builds."
       />
       <div className="container auth-container">
         <div className="card auth-card">
@@ -138,7 +138,7 @@ export function RegisterPage() {
 
             <div className="form-field">
               <label htmlFor="reg-name" className="form-label">
-                Full Name
+                {formData.role === 'community' ? 'Community Name' : 'Full Name'}
               </label>
               <input
                 ref={refs.name}
@@ -150,7 +150,9 @@ export function RegisterPage() {
                 onChange={(e) => setFormData({ ...formData, name: e.target.value })}
                 aria-invalid={Boolean(errors.name)}
                 aria-describedby={errors.name ? 'reg-name-err' : undefined}
-                placeholder="Anika Deshmukh"
+                placeholder={
+                  formData.role === 'community' ? 'Systems & Cloud Guild' : 'Anika Deshmukh'
+                }
               />
               {errors.name && (
                 <span id="reg-name-err" className="field-error">
@@ -161,7 +163,9 @@ export function RegisterPage() {
 
             <div className="form-field">
               <label htmlFor="reg-email" className="form-label">
-                University or Alumni Email
+                {formData.role === 'community'
+                  ? 'Community Email'
+                  : 'University or Alumni Email'}
               </label>
               <input
                 ref={refs.email}
@@ -195,12 +199,13 @@ export function RegisterPage() {
                 >
                   <option value="student">Current Student</option>
                   <option value="alumni">Alumni Mentor</option>
+                  <option value="community">Campus Community</option>
                 </select>
               </div>
 
               <div className="form-field">
                 <label htmlFor="reg-grad-year" className="form-label">
-                  Graduation Year
+                  {formData.role === 'community' ? 'Founded Year' : 'Graduation Year'}
                 </label>
                 <input
                   ref={refs.graduationYear}

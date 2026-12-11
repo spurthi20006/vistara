@@ -80,10 +80,13 @@ function RouteEffects() {
   return null;
 }
 
-function ProtectedRoute({ children, disallowedRoles = [] }) {
+function ProtectedRoute({ children, disallowedRoles = [], allowCommunity = false }) {
   const { currentUser } = useAppData();
   if (!currentUser) {
     return <Navigate to="/login" replace />;
+  }
+  if (currentUser.role === 'community' && !allowCommunity) {
+    return <Navigate to="/profile" replace />;
   }
   if (disallowedRoles.includes(currentUser.role)) {
     return <Navigate to="/" replace />;
@@ -105,9 +108,9 @@ export function App() {
 
                 <Route path="/" element={<ProtectedRoute><HomePage /></ProtectedRoute>} />
                 <Route path="/alumni" element={<ProtectedRoute><AlumniPage /></ProtectedRoute>} />
-                <Route path="/alumni/:id" element={<ProtectedRoute><ProfileDetailPage kind="alumni" /></ProtectedRoute>} />
+                <Route path="/alumni/:id" element={<ProtectedRoute allowCommunity><ProfileDetailPage kind="alumni" /></ProtectedRoute>} />
                 <Route path="/students" element={<ProtectedRoute><StudentsPage /></ProtectedRoute>} />
-                <Route path="/students/:id" element={<ProtectedRoute><ProfileDetailPage kind="student" /></ProtectedRoute>} />
+                <Route path="/students/:id" element={<ProtectedRoute allowCommunity><ProfileDetailPage kind="student" /></ProtectedRoute>} />
                 <Route path="/communities" element={<ProtectedRoute disallowedRoles={['alumni']}><CommunitiesPage /></ProtectedRoute>} />
                 <Route path="/communities/:id" element={<ProtectedRoute disallowedRoles={['alumni']}><CommunityDetailPage /></ProtectedRoute>} />
                 <Route path="/projects" element={<ProtectedRoute><ProjectsPage /></ProtectedRoute>} />
@@ -116,8 +119,8 @@ export function App() {
                 <Route path="/hackathons" element={<ProtectedRoute disallowedRoles={['alumni']}><HackathonsPage /></ProtectedRoute>} />
                 <Route path="/hackathons/:id" element={<ProtectedRoute disallowedRoles={['alumni']}><HackathonDetailPage /></ProtectedRoute>} />
                 <Route path="/messages" element={<ProtectedRoute><MessagesPage /></ProtectedRoute>} />
-                <Route path="/notifications" element={<ProtectedRoute><NotificationsPage /></ProtectedRoute>} />
-                <Route path="/profile" element={<ProtectedRoute><MyProfilePage /></ProtectedRoute>} />
+                <Route path="/notifications" element={<ProtectedRoute allowCommunity><NotificationsPage /></ProtectedRoute>} />
+                <Route path="/profile" element={<ProtectedRoute allowCommunity><MyProfilePage /></ProtectedRoute>} />
                 <Route path="*" element={<NotFoundPage />} />
               </Routes>
             </Layout>

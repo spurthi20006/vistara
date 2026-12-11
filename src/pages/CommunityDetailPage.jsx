@@ -151,16 +151,6 @@ export function CommunityDetailPage() {
         </div>
 
         <article className="card detail-panel">
-          {hasText(community.banner) && (
-            <div className="detail-banner-wrap">
-              <img
-                src={community.banner}
-                alt={`${community.name} banner`}
-                className="detail-banner-img"
-              />
-            </div>
-          )}
-
           <header className="detail-hero">
             <div className="detail-hero-main">
               {renderCommunityLogo(community.logo, community.name)}
